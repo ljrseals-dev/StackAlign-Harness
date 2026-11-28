@@ -1,2 +1,15 @@
-#include "checks.hpp"
-namespace sa {void check_fail2ban(Report&r,Evidence&){r.need("fail2ban","C++ fail2ban checks are not ported yet; no parity claim","fail2ban-client status and jail config");}}
+#include "check_helpers.hpp"
+namespace sa {
+JailValues check_fail2ban(Report&r,Evidence&e,const NginxFacts&ng){
+ auto status=sh("fail2ban-client status");JailValues jails;
+ if(status.empty()||!check::has(status,"Jail list")){r.need("fail2ban","fail2ban-client status failed (not running / not root)","systemctl status fail2ban");return jails;}
+ e.add("fail2ban-status",status,"fail2ban-client status");
+ std::smatch m;if(std::regex_search(status,m,std::regex("Jail list:\\s*(.*)"))){std::istringstream in(m[1]);std::string name;while(std::getline(in,name,',')){name=check::trim(name);if(name.empty())continue;auto&d=jails[name];for(auto k:{"logpath","maxretry","findtime","bantime","actions"})d[k]=sh("fail2ban-client get "+name+" "+k);std::string blob="{";for(auto&x:d)blob+="\\""+x.first+"\\":\\""+x.second+"\\",";if(blob.back()==',')blob.pop_back();blob+="}";e.add("fail2ban-jail-"+name,blob,"fail2ban-client get "+name);}}
+ for(auto must:{"sshd","nginx-http-auth","nginx-limit-req","vsftpd"})if(!jails.count(must))check::add(r,"fail2ban","misalignment",(!std::string(must).compare("sshd")||!std::string(must).compare("vsftpd"))?"high":"medium",std::string("jail [")+must+"]","fail2ban-status",std::string("Jail ")+must+" is not running.","enable jail in jail.local and restart",std::string("fail2ban-client status ")+must);
+ auto it=jails.find("nginx-limit-req");if(it!=jails.end()&&ng.available){auto&j=it->second;bool logok=false;for(auto&p:ng.error_logs)if(check::logpath(j["logpath"],p))logok=true;if(!ng.error_logs.empty()&&!logok)check::add(r,"nginx-routing->fail2ban","contract_breach","high","[nginx-limit-req] logpath vs error_log","fail2ban-jail-nginx-limit-req","Jail logpath does not match nginx error_log.","set jail logpath to nginx error_log","fail2ban-regex nginx error log nginx-limit-req");
+ if(ng.level!="error")check::add(r,"nginx-routing->fail2ban","contract_breach","medium","limit_req_log_level","nginx-T","limit_req_log_level is not error; stock filter expects [error] lines.","limit_req_log_level error;","fail2ban-regex nginx error log nginx-limit-req");
+ if(ng.limit_conn)check::add(r,"nginx-routing->fail2ban","observability_gap","medium","limit_conn","nginx-T","limit_conn rejections are not matched by stock nginx-limit-req filter.","add custom filter or document accepted gap","test filter against connection-limit log");
+ try{int mr=std::stoi(check::trim(j["maxretry"])),ft=std::stoi(check::trim(j["findtime"]));std::smatch q;if(std::regex_search(ng.rate,q,std::regex("(\\d+)r/([sm])"))){double rate=std::stod(q[1])/(q[2]=="s"?1.0:60.0);if(rate*ft<mr)check::add(r,"nginx-routing->fail2ban","contract_breach","medium","maxretry/findtime vs limit_req rate","fail2ban-jail-nginx-limit-req","Configured retry threshold may be unreachable at the nginx rate limit.","lower maxretry or raise findtime","controlled local burst and inspect jail status");}}catch(...){r.need("fail2ban","could not parse maxretry/findtime for nginx-limit-req","fail2ban-client get nginx-limit-req maxretry");}}
+ return jails;
+}
+}
