@@ -1,388 +1,239 @@
-# Cycle 2 Finding Register — ljrseals-dev StackAlign
+# StackAlign Finding Register — Cycle 2
 
-Cycle: 2 · Opened: ______ · Register owner: ______ · Arbiter: ______
-Prior register: Cycle 1 (F-01 … F-07) — closed items remain in the Ledger, not here.
-Purpose: fixed slots for new findings so nothing is appended ad hoc and nothing collides with a Cycle 1 ID.
+**Cycle:** 2 · **Opened:** ______ · **Register owner:** ______ · **Arbiter:** ______  
+**Prior register:** Cycle 1 illustrative F-01 … F-07  
+**Purpose:** controlled intake, identity, lifecycle, and roll-up for findings and cross-layer risks.
 
----
+> Cycle 1 IDs are examples until confirmed by a live audit. Do not treat them as confirmed host defects without Tier 1–3 evidence.
 
-## Part 1 — Intake Rules
+## Part 1 — Candidate intake
 
-A candidate becomes a finding only if all four hold. If any fails, it goes to the appropriate bin instead.
+A candidate becomes a finding only when all four tests pass.
 
-| Rule | Test | Fail → goes to |
-|------|------|----------------|
-| I1 · Artifact-backed | Cited at evidence tier 1–3 (§1) | Observation log (not a finding) |
-| I2 · Control claim | Names a control that is claimed but not enforced, or a contract that is broken | Note (not a finding) |
-| I3 · Distinct | Not a duplicate of F-01…F-07 or an earlier Cycle 2 ID | Merge into existing ID, append evidence |
-| I4 · Actionable | Has a remediation and a validation step in words | Open question register (if ambiguous, §4) |
+| Test | Required condition | If it fails |
+|---|---|---|
+| I1 — Evidence-backed | Direct Tier 1–3 artifact supports the claim | Observation / evidence gap |
+| I2 — Control or contract | Names a claimed control not enforced or broken contract | Informational note |
+| I3 — Distinct | Not duplicate of existing finding | Append evidence to existing ID |
+| I4 — Actionable | Has remediation direction and validation procedure | Open question if ambiguous |
 
-Rejected candidates log (kept so the same non-finding isn't re-proposed next cycle):
+Do not create a finding solely because a check was not run. Missing evidence is Unverified, not proof of a defect.
 
-| Ref | Candidate | Rejected because | Re-proposed? |
-|-----|-----------|------------------|--------------|
+### Rejected-candidate log
+
+| Ref | Candidate | Reason rejected / destination | Reconsideration trigger |
+|---|---|---|---|
 | R-01 |  |  |  |
 | R-02 |  |  |  |
+| R-03 |  |  |  |
 
----
+## Part 2 — Identifier policy
 
-## Part 2 — ID Allocation Policy
+- Findings use sequential F-IDs. Next available after Cycle 1 is F-08.
+- IDs are permanent and never reused, even if closed in the same cycle.
+- Recurrence after closure receives a new ID with relationship RECURS F-xx; do not reopen the old ID.
+- A split creates new IDs, each marked SPLIT-FROM F-xx.
+- A merge retains the lower ID; absorbed ID is marked MERGED → F-xx.
+- Cross-layer risks use X-IDs; open questions Q-IDs; compensating controls C-IDs; rejected candidates R-IDs.
+- Each sequence has its own high-water mark. Never recycle identifiers.
 
-- New findings take the next free number in sequence: F-08, F-09, F-10 …
-- IDs are never reused, even if a finding is closed the same cycle. A closed F-09 leaves a gap, not a freed slot.
-- A finding that recurs after closure is a new ID with recurs: F-xx in its field set — do not reopen the old number.
-- A finding split into two takes two new IDs and both cite split-from: F-xx.
-- A finding merged keeps the lower ID; the absorbed ID's slot is marked MERGED → F-xx.
-- Cross-layer risks get X-nn; open questions Q-nn; compensating controls C-nn. Separate sequences, same no-reuse rule.
+## Part 3 — Deduplication against Cycle 1
 
----
+| Prior ID | Prior control / contract | Same control? | Same contract? | Decision: duplicate / variant / new |
+|---|---|---|---|---|
+| F-01 | vsftpd log format ↔ Fail2Ban filter |  |  |  |
+| F-02 | nginx limit events ↔ Fail2Ban threshold |  |  |  |
+| F-03 | passive range ↔ firewall scope |  |  |  |
+| F-04 | ban action ↔ firewall enforcement |  |  |  |
+| F-05 | nginx HSTS policy |  |  |  |
+| F-06 | filesystem path bridge ↔ nginx denial |  |  |  |
+| F-07 | alerts ↔ human response |  |  |  |
 
-## Part 3 — Deduplication Against Cycle 1
+A variant is a distinct control failure; allocate a new ID and cite VARIANT-OF F-xx. A duplicate retains the existing ID and gains evidence.
 
-Before allocating a new ID, check the candidate against the Cycle 1 set. Answer per row.
+## Part 4 — Finding record schema
 
-| Cycle 1 ID | Same layer + same control? | Same contract? | Verdict |
-|------------|----------------------------|----------------|---------|
-| F-01 | vsftpd log format |  | new / duplicate / variant |
-| F-02 | limit_req reachability |  |  |
-| F-03 | passive range vs firewall |  |  |
-| F-04 | ban action ordering |  |  |
-| F-05 | HSTS |  |  |
-| F-06 | path bridge |  |  |
-| F-07 | alerting |  |  |
+Copy for each F- or X-type finding. Use n/a with reason where a field genuinely does not apply.
 
-variant = related but distinct control; gets a new ID and cites variant-of: F-xx.
+**Fields**
+- ID and cycle opened
+- Layer(s) and contract reference
+- Type: misalignment | unvalidated_assumption | contract_breach | safety_risk | observability_gap
+- Severity: critical | high | medium | low
+- Evidence tier: 1 | 2 | 3
+- Artifact references
+- Observed state and claimed/expected state
+- Finding statement and impact/failure mode
+- Remediation and validation procedure
+- Dependencies
+- Compensating control: C-ID or none
+- Relationship: VARIANT-OF / RECURS / SPLIT-FROM / MERGED / none
+- Flags: BLOCKED / CONTESTED / none
+- Owner, opened date, last reviewed
+- Status and closure artifact references
+- Arbiter decision
 
----
+Status meanings:
+- **Open:** evidence-backed and actionable; remediation incomplete.
+- **Blocked:** required evidence/decision prevents progress; cite Q-ID.
+- **Contested:** evidence conflict remains; cite both sides and resolving test.
+- **Closed:** all closure criteria are evidenced.
+- **Accepted risk:** owner formally accepts risk until expiry; it remains open for verdict purposes and is not Closed.
 
-## Part 4 — Blank Finding Slots (F-08 … F-15)
+## Part 5 — New finding slots F-08 … F-15
 
-Each slot uses the full field schema below. Leave a field blank only if it genuinely does not apply — and then write n/a with a reason.
-
-Field schema (applies to every slot)
-
-```
-ID:              F-__
-Layer:           (1–7, or a→b for contract findings)
-Contract ref:    (e.g. 4→5, or n/a)
-Type:            misalignment | unvalidated_assumption | contract_breach | safety_risk | observability_gap
-Severity:        critical | high | medium | low   (§2 rubric — not negotiable)
-Evidence tier:   1 | 2 | 3        (§1 — tier 4–6 cannot support a finding)
-Artifact ref:    (file path / command label / log line ID)
-Finding:         (one sentence: claimed control X is not enforced / contract Y is broken)
-Remediation:     (the fix, in words)
-Validation:      (how closure is proven, in words — must produce an artifact)
-Dependencies:    (IDs that must close first, or "none")
-Compensating:    C-__ or none      (§7 — if any, Arbiter sign-off required)
-Flags:           [CONTESTED] / [BLOCKED] / [VARIANT-OF F-__] / [RECURS F-__] / none
-Owner:           
-Status:          Open | Blocked | Contested | Closed
-Opened (cycle):  2
-```
-
----
+For each slot fill the complete schema above.
 
 ### F-08
-
-```
-ID:              F-08
-Layer:           
-Contract ref:    
-Type:            
-Severity:        
-Evidence tier:   
-Artifact ref:    
-Finding:         
-Remediation:     
-Validation:      
-Dependencies:    
-Compensating:    
-Flags:           
-Owner:           
-Status:          Open
-Opened (cycle):  2
-```
+ID: F-08 · Layer(s): ______ · Contract: ______ · Type: ______ · Severity: ______  
+Evidence tier: ______ · Artifact refs: ______ · Observed/expected state: ______  
+Finding/impact: ______ · Remediation: ______ · Validation: ______  
+Dependencies: ______ · Compensating control: ______ · Relationship/flags: ______  
+Owner: ______ · Status: Open
 
 ### F-09
-
-```
-ID:              F-09
-Layer:           
-Contract ref:    
-Type:            
-Severity:        
-Evidence tier:   
-Artifact ref:    
-Finding:         
-Remediation:     
-Validation:      
-Dependencies:    
-Compensating:    
-Flags:           
-Owner:           
-Status:          Open
-Opened (cycle):  2
-```
+ID: F-09 · Layer(s): ______ · Contract: ______ · Type: ______ · Severity: ______  
+Evidence tier: ______ · Artifact refs: ______ · Observed/expected state: ______  
+Finding/impact: ______ · Remediation: ______ · Validation: ______  
+Dependencies: ______ · Compensating control: ______ · Relationship/flags: ______  
+Owner: ______ · Status: Open
 
 ### F-10
-
-```
-ID:              F-10
-Layer:           
-Contract ref:    
-Type:            
-Severity:        
-Evidence tier:   
-Artifact ref:    
-Finding:         
-Remediation:     
-Validation:      
-Dependencies:    
-Compensating:    
-Flags:           
-Owner:           
-Status:          Open
-Opened (cycle):  2
-```
+ID: F-10 · Layer(s): ______ · Contract: ______ · Type: ______ · Severity: ______  
+Evidence tier: ______ · Artifact refs: ______ · Observed/expected state: ______  
+Finding/impact: ______ · Remediation: ______ · Validation: ______  
+Dependencies: ______ · Compensating control: ______ · Relationship/flags: ______  
+Owner: ______ · Status: Open
 
 ### F-11
-
-```
-ID:              F-11
-Layer:           
-Contract ref:    
-Type:            
-Severity:        
-Evidence tier:   
-Artifact ref:    
-Finding:         
-Remediation:     
-Validation:      
-Dependencies:    
-Compensating:    
-Flags:           
-Owner:           
-Status:          Open
-Opened (cycle):  2
-```
+ID: F-11 · Layer(s): ______ · Contract: ______ · Type: ______ · Severity: ______  
+Evidence tier: ______ · Artifact refs: ______ · Observed/expected state: ______  
+Finding/impact: ______ · Remediation: ______ · Validation: ______  
+Dependencies: ______ · Compensating control: ______ · Relationship/flags: ______  
+Owner: ______ · Status: Open
 
 ### F-12
-
-```
-ID:              F-12
-Layer:           
-Contract ref:    
-Type:            
-Severity:        
-Evidence tier:   
-Artifact ref:    
-Finding:         
-Remediation:     
-Validation:      
-Dependencies:    
-Compensating:    
-Flags:           
-Owner:           
-Status:          Open
-Opened (cycle):  2
-```
+ID: F-12 · Layer(s): ______ · Contract: ______ · Type: ______ · Severity: ______  
+Evidence tier: ______ · Artifact refs: ______ · Observed/expected state: ______  
+Finding/impact: ______ · Remediation: ______ · Validation: ______  
+Dependencies: ______ · Compensating control: ______ · Relationship/flags: ______  
+Owner: ______ · Status: Open
 
 ### F-13
-
-```
-ID:              F-13
-Layer:           
-Contract ref:    
-Type:            
-Severity:        
-Evidence tier:   
-Artifact ref:    
-Finding:         
-Remediation:     
-Validation:      
-Dependencies:    
-Compensating:    
-Flags:           
-Owner:           
-Status:          Open
-Opened (cycle):  2
-```
+ID: F-13 · Layer(s): ______ · Contract: ______ · Type: ______ · Severity: ______  
+Evidence tier: ______ · Artifact refs: ______ · Observed/expected state: ______  
+Finding/impact: ______ · Remediation: ______ · Validation: ______  
+Dependencies: ______ · Compensating control: ______ · Relationship/flags: ______  
+Owner: ______ · Status: Open
 
 ### F-14
-
-```
-ID:              F-14
-Layer:           
-Contract ref:    
-Type:            
-Severity:        
-Evidence tier:   
-Artifact ref:    
-Finding:         
-Remediation:     
-Validation:      
-Dependencies:    
-Compensating:    
-Flags:           
-Owner:           
-Status:          Open
-Opened (cycle):  2
-```
+ID: F-14 · Layer(s): ______ · Contract: ______ · Type: ______ · Severity: ______  
+Evidence tier: ______ · Artifact refs: ______ · Observed/expected state: ______  
+Finding/impact: ______ · Remediation: ______ · Validation: ______  
+Dependencies: ______ · Compensating control: ______ · Relationship/flags: ______  
+Owner: ______ · Status: Open
 
 ### F-15
+ID: F-15 · Layer(s): ______ · Contract: ______ · Type: ______ · Severity: ______  
+Evidence tier: ______ · Artifact refs: ______ · Observed/expected state: ______  
+Finding/impact: ______ · Remediation: ______ · Validation: ______  
+Dependencies: ______ · Compensating control: ______ · Relationship/flags: ______  
+Owner: ______ · Status: Open
 
-```
-ID:              F-15
-Layer:           
-Contract ref:    
-Type:            
-Severity:        
-Evidence tier:   
-Artifact ref:    
-Finding:         
-Remediation:     
-Validation:      
-Dependencies:    
-Compensating:    
-Flags:           
-Owner:           
-Status:          Open
-Opened (cycle):  2
-```
+If more findings arise, continue at F-16. Never compress separate control failures into one slot.
 
-Overflow: if more than eight findings emerge, continue the schema at F-16 onward on a continuation page. Do not compress two findings into one slot.
+## Part 6 — Cross-layer risks X-01 … X-03
 
----
+Use X-IDs only when the failure emerges from interaction among layers and cannot be accurately owned by one layer. A normal two-layer contract breach may remain an F-ID with a contract reference.
 
-## Part 5 — Cross-Layer Risk slots (X-01 … X-03)
+Schema: ID; layers/contracts involved; type; severity; evidence tier; artifact refs; emergent behavior; why no single layer owns it; remediation; validation; dependencies; flags; owner; status.
 
-For risks that belong to no single layer — emergent from a pair or from three-layer interaction. These are findings, but they have no owning layer.
+| Slot | Filled? | Related findings |
+|---|---|---|
+| X-01 |  |  |
+| X-02 |  |  |
+| X-03 |  |  |
 
-```
-ID:              X-__
-Layers involved: (e.g. 3 + 6, or 4 + 1 + 7)
-Type:            contract_breach | safety_risk | observability_gap
-Severity:        
-Evidence tier:   
-Artifact ref:    
-Risk:            (the emergent behaviour, one sentence)
-Why no layer owns it: 
-Remediation:     
-Validation:      
-Flags:           
-Status:          Open
-```
+## Part 7 — Open questions Q-05 … Q-08
 
-| Slot | Filled? |
-|------|---------|
-| X-01 |  |
-| X-02 |  |
-| X-03 |  |
+Open questions are not findings and receive no severity. Each requires an owner and concrete artifact/decision.
 
----
+| ID | Question | Why it blocks | Owner | Artifact / decision needed | Due | State |
+|---|---|---|---|---|---|---|
+| Q-05 |  |  |  |  |  | Open |
+| Q-06 |  |  |  |  |  | Open |
+| Q-07 |  |  |  |  |  | Open |
+| Q-08 |  |  |  |  |  | Open |
 
-## Part 6 — Open Question Slots (Q-05 … Q-08)
+## Part 8 — Compensating controls C-05 … C-07
 
-Cycle 1 carried Q-01 … Q-04. New ambiguities land here, not in the finding table (§4: open questions do not receive severity).
+Approval must precede implementation. Blank approval means Proposed, not Active.
 
-```
-ID:              Q-__
-Question:        (a yes/no or a specific value)
-Why it blocks:   (which finding or contract cannot be resolved without it)
-Owner:           
-Artifact needed: 
-Deadline:        
-Status:          Open
-```
+| ID | Related F-/X-ID | Change | Control weakened/removed | Substitute | Arbiter approval/date | Expiry | State |
+|---|---|---|---|---|---|---|---|
+| C-05 |  |  |  |  |  |  | Proposed |
+| C-06 |  |  |  |  |  |  | Proposed |
+| C-07 |  |  |  |  |  |  | Proposed |
 
-| Slot | Question | Blocks |
-|------|----------|--------|
-| Q-05 |  |  |
-| Q-06 |  |  |
-| Q-07 |  |  |
-| Q-08 |  |  |
-
----
-
-## Part 7 — Compensating Control Slots (C-05 … C-07)
-
-Only needed if a remediation in this cycle removes or weakens a control. §7 applies: name the control removed, name the substitute, get Arbiter sign-off before the change lands.
-
-```
-ID:              C-__
-Tied to:         F-__ / X-__
-Change:          (what is being done)
-Control removed: (what gets weaker)
-Substitute:      (what compensates)
-Arbiter sign-off: (name + date — blank = control not active)
-Expiry:          
-Status:          Proposed | Active | Retired
-```
-
-| Slot | Tied to | Status |
-|------|---------|--------|
-| C-05 |  |  |
-| C-06 |  |  |
-| C-07 |  |  |
-
----
-
-## Part 8 — Register Rollup
+## Part 9 — Register roll-up
 
 | Category | IDs | Count |
-|----------|-----|-------|
+|---|---|---:|
 | Open findings (F-) |  |  |
 | Open cross-layer risks (X-) |  |  |
 | Blocked |  |  |
 | Contested |  |  |
 | Closed this cycle |  |  |
+| Accepted risks (still open) |  |  |
 | Open questions (Q-) |  |  |
 | Active compensating controls (C-) |  |  |
+| Recurrences |  |  |
 
 ### Severity tally
 
 | Severity | Open at cycle start | New this cycle | Closed this cycle | Open at cycle end |
-|----------|---------------------|----------------|-------------------|-------------------|
-| Critical | 0 |  |  |  |
-| High | 3 (F-01, F-03, F-06) |  |  |  |
-| Medium | 4 (F-02, F-04, F-05, F-07) |  |  |  |
-| Low | 0 |  |  |  |
+|---|---:|---:|---:|---:|
+| Critical |  |  |  |  |
+| High |  |  |  |  |
+| Medium |  |  |  |  |
+| Low |  |  |  |  |
 
 ### Verdict feed
 
-The register feeds Section F of the Re-Audit Sheet. Copy these three numbers into it:
-
-- Critical open at cycle end: ______
-- High open at cycle end: ______
+Copy to docs/04-re-audit-sheet.md Section F:
+- Critical findings open: ______
+- High findings open: ______
 - Active compensating controls: ______
+- Open questions blocking High findings: ______
 
-If any of the three is non-zero, the cycle verdict cannot be Aligned.
+Accepted risks remain open and count at their severity. Any open Critical prevents a verdict better than Misaligned; open Highs, active compensating controls, or blocking questions prevent Aligned.
 
----
+## Part 10 — Register integrity checks
 
-## Part 9 — Register Integrity Checks (run before sign-off)
+| Check | Pass condition | Result / evidence |
+|---|---|---|
+| Unique IDs | No duplicate F/X/Q/C/R identifiers |  |
+| High-water marks | No identifier below high-water mark reused |  |
+| Evidence quality | Every finding cites Tier 1–3 artifact(s) |  |
+| Actionability | Every finding has remediation and validation |  |
+| Question ownership | Every open Q has owner, artifact need, due date |  |
+| Blocked linkage | Every Blocked finding cites a Q-ID |  |
+| Contested record | Both evidence sides and resolving test recorded |  |
+| Compensating approval | Every Active C has prior Arbiter approval and expiry |  |
+| Closure proof | Every Closed finding has fix, validation, and re-audit artifacts |  |
+| Risk acceptance | Owner signature and expiry; finding remains open |  |
 
-| Check | Pass condition | Result |
-|-------|----------------|--------|
-| No duplicate IDs | Every ID appears once across F/X/Q/C |  |
-| No reused IDs | No ID below the current high-water mark is new |  |
-| Every finding has an artifact | No finding at tier 4–6 |  |
-| Every open question has an owner | No blank owner |  |
-| Every active compensating control has sign-off | No active C- with blank sign-off |  |
-| Every [BLOCKED] cites a question | Each blocked finding names a Q- |  |
-| Every closed finding has validation artifact | No closure on assertion alone |  |
+A failed integrity check blocks cycle sign-off. Record failure and corrective action:
 
-A failed integrity check blocks the cycle from closing. Record the failure and the fix:
+____________________________________________________________________
 
----
+## Part 11 — Sign-off and carry-forward
 
-## Part 10 — Sign-Off
-
-| Role | Name | Signature | Date |
-|------|------|-----------|------|
+| Role | Name | Approval/signature | Date |
+|---|---|---|---|
 | Register owner |  |  |  |
-| Arbiter (§10 — must differ from system owner) |  |  |  |
-| System owner (required if any High remains open, §8) |  |  |  |
+| Arbiter |  |  |  |
+| System owner (required for High/Critical risk acceptance) |  |  |  |
 
-High-water mark at close: F-___ · X-___ · Q-___ · C-___
-Carry to Cycle 3: ______
+High-water marks at close: F-___ · X-___ · Q-___ · C-___ · R-___  
+Carry-forward to Cycle 3: ______ · Next review date: ______
