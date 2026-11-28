@@ -1,4 +1,4 @@
-# StackAlign — ljrseals-dev
+# StackAlign Harness — ljrseals-dev
 
 Read-only host auditor and full audit-loop document set for the ljrseals-dev stack
 (nginx + vsftpd + fail2ban + UFW + filesystem separation).
