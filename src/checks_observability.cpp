@@ -1,2 +1,7 @@
-#include "checks.hpp"
-namespace sa {void check_observability(Report&r,Evidence&){r.need("observability","C++ observability checks are not ported yet; no parity claim","inspect logrotate and alert paths");}}
+#include "check_helpers.hpp"
+namespace sa {
+void check_observability(Report&r,Evidence&e){
+ for(auto name:{"nginx","vsftpd","fail2ban"}){std::string p=std::string("/etc/logrotate.d/")+name,t=check::read_file(p);if(t.empty()){r.add("observability","observability_gap","medium",p,"logrotate",std::string("No logrotate policy for ")+name+".","add "+p,"logrotate -d "+p);continue;}e.add(std::string("logrotate-")+name,t,p);if(!std::string(name).compare("nginx")&&!check::match(t,"postrotate|USR1"))check::add(r,"observability","observability_gap","high",p+" postrotate","logrotate-nginx","nginx log is not reopened after rotation.","add postrotate USR1 for nginx","logrotate -d "+p);std::smatch m;if(std::regex_search(t,m,std::regex("rotate\\s+(\\d+)"))&&std::stoi(m[1])<7)check::add(r,"observability","observability_gap","low",p+" rotate "+m[1].str(),std::string("logrotate-")+name,"Short retention may be less than investigation window.","increase rotate count","logrotate -d "+p);}
+ std::vector<std::string>files={"/etc/fail2ban/jail.local","/etc/fail2ban/jail.conf"};std::error_code ec;auto dir=std::filesystem::path("/etc/fail2ban/jail.d");if(std::filesystem::exists(dir))for(auto&i:std::filesystem::directory_iterator(dir,ec))if(i.path().extension()==".local")files.push_back(i.path().string());std::string all;for(auto&p:files)all+=check::read_file(p)+"\n";if(!check::match(all,"^\\s*(action|banaction)\\s*=.*(mw|mwl|notify|webhook|sendmail)"))r.need("observability","no alert path found in fail2ban actions; alerting is not provable from files","jail.local/jail.conf action, mail/webhook config, monitoring system");
+}
+}
