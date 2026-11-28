@@ -1,240 +1,220 @@
-# Cycle 1 Re-Audit Sheet — ljrseals-dev StackAlign
+# StackAlign Re-Audit Sheet — Cycle 2
 
-Purpose: convert the Cycle 1 audit into a fill-in-the-blanks exercise. Each blank is answered from evidence, not memory. Status vocabulary is fixed: Verified / Suspect / Unverified / Open question. Nothing else is accepted.
+**Auditor:** ______ · **Prover/service owner:** ______ · **Arbiter:** ______  
+**Audit date:** ______ · **Evidence bundle:** ______ · **Scope:** Layers 1–7 and adjacent contracts
 
-Cycle: 1 → 2 · Re-audit date: ______ · Auditor: ______ · Arbiter: ______ · Evidence pack ref: ______
+> This is a worksheet. Cycle 1 statuses are illustrative carry-forward references, not live observations. Enter current evidence. If an artifact was not collected, write **Unverified**.
 
----
+## Instructions
 
-## How to fill this sheet
+1. Run the current read-only audit and preserve full output, command versions, timestamps, and hashes where available.
+2. Inspect each layer and its adjacent contracts. One apparently correct file does not establish a Verified layer.
+3. Cite an artifact for every answer: evidence filename, command/output label, log event, test record, or file/line.
+4. Apply Arbiter Rules §3 to conflicts; preserve both artifacts and document the decision.
+5. Missing evidence is Unverified, not Verified and not automatically a finding.
+6. Use status values Verified, Suspect, Unverified, Open question.
+7. New findings go in 05-finding-register.md; remediation/closure proof goes in 03-remediation-ledger.md.
+8. Do not claim runtime validation unless the test was executed.
 
-1. One pass per layer, in order. Do not skip ahead — layer N+1's evidence depends on layer N being resolved.
-2. For every blank, write the artifact reference (file path, command output label, log line ID) next to the answer. An answer without an artifact is not an answer.
-3. If evidence contradicts the Cycle 1 finding, apply Arbiter §3 precedence and mark [CONTESTED] rather than silently flipping.
-4. If evidence is absent, write UNVERIFIED — do not write Verified.
-5. A row is complete only when Status, Artifact ref, and Notes are all filled.
+## Section A — Layer re-audit
 
----
+### A1 — Layer 1: edge firewall
 
-## Section A — Layer Re-Audit
+| Check | Cycle 1 reference | Cycle 2 result | Artifact reference | Notes / finding |
+|---|---|---|---|---|
+| Default inbound deny (IPv4) | Suspect |  |  |  |
+| Default inbound deny (IPv6) | Unverified |  |  |  |
+| Every public allow has approved service/source | Assumed |  |  |  |
+| Only intended public ports reachable | Assumed |  |  |  |
+| FTP passive range source-scoped, if enabled | F-03 |  |  |  |
+| Fail2Ban ban effective and correctly ordered | F-04 |  |  |  |
+| No unintended listener or alternate backend | Unverified |  |  |  |
 
-### A1 · edge-firewall
+Layer status: ______ · Contracts: 1→2, 4→1, 5→1
 
-| Check | Cycle 1 status | Cycle 2 answer | Artifact ref | Notes |
-|-------|----------------|----------------|--------------|-------|
-| Default-deny inbound confirmed | Suspect |  | ufw status verbose → ______ |  |
-| 22/80/443 allowed, nothing else | Assumed |  | rule listing → ______ |  |
-| Passive range 40000–40100 scoped to admin CIDR only | Breach (F-03) |  | rule listing → ______ | F-03 closure evidence |
-| Ban rules precede default-deny | Suspect (F-04) |  | iptables -L -n --line-numbers → ______ | F-04 closure evidence |
-| Admin IP is static or documented CIDR | Unvalidated |  | Q-02 answer → ______ |  |
+### A2 — Layer 2: nginx TLS
 
-A1 layer status: ______
-Adjacent contracts owned: 1→2, 1→4
+| Check | Cycle 1 reference | Cycle 2 result | Artifact reference | Notes / finding |
+|---|---|---|---|---|
+| Port 80 redirects using intended server block | Assumed |  |  |  |
+| TLS 1.2+ enforced in loaded configuration | Assumed |  |  |  |
+| No included file overrides TLS policy | Q-03 |  |  |  |
+| Certificate valid for every hostname | Unverified |  |  |  |
+| HSTS safely scoped or absence recorded | F-05 |  |  |  |
+| HTTPS response and redirect tested | Unverified |  |  |  |
 
----
+Layer status: ______ · Contracts: 1→2, 2→3
 
-### A2 · nginx-tls
+### A3 — Layer 3: nginx routing
 
-| Check | Cycle 1 status | Cycle 2 answer | Artifact ref | Notes |
-|-------|----------------|----------------|--------------|-------|
-| 80→443 redirect in a dedicated server block | Assumed |  | loaded config → ______ |  |
-| TLS 1.2+ enforced, no downgrade override | Assumed |  | nginx -T → ______ | Q-03 |
-| Cert covers every hostname in use | Unvalidated |  | hostname inventory → ______ |  |
-| HSTS header present on success response | Gap (F-05) |  | response headers → ______ | F-05 closure evidence |
-| No conflicting conf.d override | Open (Q-03) |  | nginx -T diff → ______ |  |
+| Check | Cycle 1 reference | Cycle 2 result | Artifact reference | Notes / finding |
+|---|---|---|---|---|
+| /ftp/ denied in effective loaded config | Suspect |  |  |  |
+| No location/URI precedence bypass | Unverified |  |  |  |
+| /pdf/ requires authentication | Assumed |  |  |  |
+| Password-file owner/group/mode approved | Unverified |  |  |  |
+| Warning content internal-only | Suspect |  |  |  |
+| Rate-limit events logged at expected level/format | F-02 |  |  |  |
+| No alias/root reaches FTP storage | F-06 |  |  | gated by A6 |
 
-A2 layer status: ______
-Adjacent contracts owned: 2→3
+Layer status: ______ · Contracts: 2→3, 3→4, 6→3
 
----
+### A4 — Layer 4: Fail2Ban
 
-### A3 · nginx-routing
+| Check | Cycle 1 reference | Cycle 2 result | Artifact reference | Notes / finding |
+|---|---|---|---|---|
+| Required jails active | Unverified |  |  |  |
+| [vsftpd] filter matches real sample | F-01 |  |  |  |
+| [nginx-http-auth] matches failed auth | Unverified |  |  |  |
+| [nginx-limit-req] matches excess events | F-02 |  |  |  |
+| Logpaths point to active producer logs | Unverified |  |  |  |
+| maxretry/findtime reachable in authorized test | F-02 |  |  |  |
+| Test ban increments jail count | F-04 |  |  |  |
+| Test ban becomes effective at firewall | F-04 |  |  |  |
 
-| Check | Cycle 1 status | Cycle 2 answer | Artifact ref | Notes |
-|-------|----------------|----------------|--------------|-------|
-| /ftp/ denied via ^~ location | Suspect |  | nginx -T → ______ | gated by A6 |
-| /pdf/ requires auth | Assumed |  | config + perms → ______ |  |
-| .htpasswd-pdf is root:www-data 640 | Unvalidated |  | ls -l → ______ |  |
-| Warning page reachable only via error_page | Suspect |  | config + direct request → ______ | F-05 / layer 3 contract |
-| limit_req threshold can plausibly reach jail | Gap (F-02) |  | arithmetic → ______ | F-02 closure evidence |
-| No alias directive reaches FTP storage | Unverified |  | nginx -T search → ______ | gated by A6 |
+Layer status: ______ · Contracts: 3→4, 4→1, 4→5
 
-A3 layer status: ______
-Adjacent contracts owned: 3→4, 6→3
+### A5 — Layer 5: vsftpd
 
----
+| Check | Cycle 1 reference | Cycle 2 result | Artifact reference | Notes / finding |
+|---|---|---|---|---|
+| Owner confirms FTP requirement | Q-01 |  |  |  |
+| If enabled, anonymous access disabled | Assumed |  |  |  |
+| TLS required for login and data | Assumed |  |  |  |
+| TLS floor and certificate validated | Unverified |  |  |  |
+| Chroot and writable-root policy verified | Assumed |  |  |  |
+| Active log format matches jail filter | F-01 |  |  |  |
+| Active log path matches jail logpath | Unverified |  |  |  |
+| Passive range explicit and matches firewall | F-03 |  |  |  |
 
-### A4 · fail2ban
+Layer status: ______ · Contracts: 4→5, 5→1, 5→6
 
-| Check | Cycle 1 status | Cycle 2 answer | Artifact ref | Notes |
-|-------|----------------|----------------|--------------|-------|
-| [vsftpd] filter matches real log format | Breach (F-01) |  | regex tester result → ______ | F-01 closure evidence |
-| [nginx-http-auth] fires on failed auth | Assumed |  | jail count → ______ |  |
-| [nginx-limit-req] fires on excess | Gap (F-02) |  | jail count → ______ | needs A4 ban path first |
-| banaction produces effective block | Suspect (F-04) |  | test ban → ______ | F-04 closure evidence |
-| Banned-count increments after test | Unverified |  | fail2ban-client status → ______ |  |
+### A6 — Layer 6: filesystem
 
-A4 layer status: ______
-Adjacent contracts owned: 4→1, 4→5
+| Check | Cycle 1 reference | Cycle 2 result | Artifact reference | Notes / finding |
+|---|---|---|---|---|
+| Web and FTP roots resolve separately | Unverified |  |  |  |
+| Every web-root symlink inventoried/resolved | F-06 |  |  |  |
+| No symlink target enters FTP storage | F-06 |  |  |  |
+| No loaded nginx alias/root points to FTP | F-06 |  |  |  |
+| Mount/bind-mount layout does not bridge roots | Unverified |  |  |  |
+| Sensitive files have approved metadata | Unverified |  |  |  |
 
----
+Layer status: ______ · Contracts: 5→6, 6→3
 
-### A5 · vsftpd
+**Gate:** If root separation, symlink resolution, alias/root inspection, or mount inspection is Suspect or Unverified, Layer 3 /ftp/ denial cannot be Verified. Gate result: ______
 
-| Check | Cycle 1 status | Cycle 2 answer | Artifact ref | Notes |
-|-------|----------------|----------------|--------------|-------|
-| Log format matches jail expectation | Breach (F-01) |  | config + sample line → ______ |  |
-| Log path equals jail logpath | Assumed |  | cross-ref → ______ |  |
-| Passive range matches firewall allow | Breach (F-03) |  | config → ______ |  |
-| TLS-only, no anonymous | Assumed |  | config → ______ |  |
-| Chroot enforced, root not writable | Assumed |  | config + perms → ______ |  |
-| FTP required in production | Open (Q-01) |  | owner answer → ______ | gates F-01/F-03 scope |
+### A7 — Layer 7: observability
 
-A5 layer status: ______
-Adjacent contracts owned: 5→1, 5→4, 5→6
+| Check | Cycle 1 reference | Cycle 2 result | Artifact reference | Notes / finding |
+|---|---|---|---|---|
+| nginx logs generated and retained | Assumed |  |  |  |
+| vsftpd logs generated/retained if enabled | Assumed |  |  |  |
+| Fail2Ban logs/status retained | Assumed |  |  |  |
+| Rotation does not break log readers | Unverified |  |  |  |
+| Ban-spike alert exists and fires | F-07 |  |  |  |
+| 401/403-spike alert exists and fires | F-07 |  |  |  |
+| Named human owns alert and response window | Q-04 |  |  |  |
+| Synthetic alert delivery evidenced | Unverified |  |  |  |
 
----
+Layer status: ______ · Contract: 7→all
 
-### A6 · filesystem
+## Section B — Adjacent-contract re-test
 
-| Check | Cycle 1 status | Cycle 2 answer | Artifact ref | Notes |
-|-------|----------------|----------------|--------------|-------|
-| FTP root outside web root | Unverified |  | realpath both → ______ | gates A3 deny |
-| No symlink bridges web root to FTP | Conditional (F-06) |  | find -type l → ______ | F-06 closure evidence |
-| No alias in loaded config reaches /srv/… | Unverified |  | nginx -T → ______ |  |
-| autoindex off on relevant locations | Unverified |  | config → ______ |  |
+Compare actual producer output with actual consumer input/behavior. Use Match, Mismatch, or Ambiguous and cite both sides.
 
-A6 layer status: ______
-Adjacent contracts owned: 6→3 (primary)
+| Contract | Cycle 1 reference | Cycle 2 result | Producer evidence | Consumer evidence | Finding/question |
+|---|---|---|---|---|---|
+| 1→2 firewall reachability → nginx listener | Assumed |  |  |  |  |
+| 2→3 TLS termination → routing | Assumed |  |  |  |  |
+| 3→4 nginx failure logs → Fail2Ban filters | Suspect |  |  |  |  |
+| 4→1 Fail2Ban ban → firewall enforcement | Suspect |  |  |  |  |
+| 4→5 jail filter ← vsftpd log | F-01 |  |  |  |  |
+| 5→1 passive range → firewall | F-03 |  |  |  |  |
+| 5→6 FTP storage → filesystem separation | F-06 |  |  |  |  |
+| 6→3 filesystem isolation → nginx denial | F-06 |  |  |  |  |
+| 7→all event → human response | F-07 |  |  |  |  |
 
-A6 gate rule: if any of the first three rows is Suspect or Unverified, A3's /ftp/ deny row cannot be marked Verified. Record the gate state here: ______
+Matches: ___ / 9 · Mismatches: ___ · Ambiguous: ___
 
----
+## Section C — Finding closure verification
 
-### A7 · observability
+A finding closes only if remediation, validation, and adjacent-contract re-audit are all evidenced.
 
-| Check | Cycle 1 status | Cycle 2 answer | Artifact ref | Notes |
-|-------|----------------|----------------|--------------|-------|
-| logrotate covers nginx/vsftpd/fail2ban | Assumed |  | logrotate config → ______ |  |
-| Rotation doesn't delete before jail reads | Unvalidated |  | rotate config + jail timing → ______ |  |
-| Ban-spike alert exists and fires | Gap (F-07) |  | alert test → ______ | F-07 closure evidence |
-| 403/401-spike alert exists and fires | Gap (F-07) |  | alert test → ______ |  |
-| Named human owns alerts | Open (Q-04) |  | on-call doc → ______ |  |
+| ID | Fix applied + artifact | Validation run + artifact | Adjacent contracts clean + artifact | State |
+|---|---|---|---|---|
+| F-01 |  |  |  |  |
+| F-02 |  |  |  |  |
+| F-03 |  |  |  |  |
+| F-04 |  |  |  |  |
+| F-05 |  |  |  |  |
+| F-06 |  |  |  |  |
+| F-07 |  |  |  |  |
 
-A7 layer status: ______
-Adjacent contracts owned: 7→all
+Closed: ___ · Recurrence/new ID: ___ · Open: ___ · Blocked: ___ · Contested: ___
 
----
+## Section D — Open questions
 
-## Section B — Adjacent-Contract Re-Test
-
-For each pair, compare the actual output of layer N against the actual expected input of layer N+1. Answer with match / mismatch / ambiguous.
-
-| Contract | Cycle 1 | Cycle 2 result | Evidence | If mismatch → finding |
-|----------|---------|----------------|----------|-----------------------|
-| 1→2 (ports reachable, TLS terminates) | Match (assumed) |  |  |  |
-| 2→3 (TLS → routing server block) | Match |  |  |  |
-| 3→4 (auth/limit failures in filter format) | Suspect |  |  | F-02 |
-| 4→5 (vsftpd log parseable) | Breach |  |  | F-01 |
-| 5→1 (passive range open) | Breach |  |  | F-03 |
-| 5→6 (chroot root outside web root) | Unverified |  |  | F-06 |
-| 6→3 (deny not bypassable) | Unverified |  |  | F-06 |
-| 7→all (failures observable) | Gap |  |  | F-07 |
-
-Contracts resolved: ___ / 8 · Contested: ___ · Ambiguous: ___
-
----
-
-## Section C — Finding Closure Verification
-
-For each Cycle 1 finding, confirm the three closure criteria from Ledger §6. A finding closes only if all three columns read yes.
-
-| ID | Severity | Fix applied? | Validation executed? | Adjacent contracts re-tested clean? | Status |
-|----|----------|--------------|----------------------|-------------------------------------|--------|
-| F-01 | High |  |  |  |  |
-| F-02 | Medium |  |  |  |  |
-| F-03 | High |  |  |  |  |
-| F-04 | Medium |  |  |  |  |
-| F-05 | Medium |  |  |  |  |
-| F-06 | High (cond.) |  |  |  |  |
-| F-07 | Medium |  |  |  |  |
-
-Closed: ___ · Reopened: ___ · Still open: ___ · Blocked: ___
-
-If a finding is Reopened, record the reason: ______
-
----
-
-## Section D — Open Questions Resolution
-
-| ID | Question | Answered? | Answer ref | Effect on findings |
-|----|----------|-----------|------------|--------------------|
-| Q-01 | Is FTP required? |  |  | F-01, F-03 scope |
-| Q-02 | Admin IP static or CIDR/VPN? |  |  | F-03, F-04 |
-| Q-03 | Second nginx config source? |  |  | F-05, F-06 |
+| ID | Question | Answered? | Decision/evidence reference | Effect |
+|---|---|---|---|---|
+| Q-01 | Is FTP required? |  |  | F-01, F-03 |
+| Q-02 | Approved administrator source scope? |  |  | F-03, F-04 |
+| Q-03 | Complete nginx config and hostname scope? |  |  | F-05, F-06 |
 | Q-04 | Alert owner and response window? |  |  | F-07 |
 
-Unanswered questions carry forward to Cycle 3 with a new deadline.
+Carry unanswered questions to Cycle 3 with owner and new due date.
 
----
+## Section E — Compensating-control review
 
-## Section E — Compensating-Control Retirement
+| ID | Related finding | Still required? | Active/retired date | Arbiter approval ref | Expiry |
+|---|---|---|---|---|---|
+| C-01 | F-01 |  |  |  |  |
+| C-02 | F-02 |  |  |  |  |
+| C-03 | F-04 |  |  |  |  |
+| C-04 | F-03 |  |  |  |  |
 
-A compensating control from the Ledger that was tied to an open finding must be retired when that finding closes, or given a new expiry with Arbiter sign-off (§7).
+Active controls at cycle end: ___  
+Any active compensating control prevents an Aligned verdict.
 
-| Ref | Tied to | Still needed? | Retired / expired on | Arbiter sign-off |
-|-----|---------|---------------|----------------------|------------------|
-| C-01 | F-01 |  |  |  |
-| C-02 | F-02 |  |  |  |
-| C-03 | F-04 |  |  |  |
-| C-04 | F-03 |  |  |  |
+## Section F — Mechanical cycle verdict
 
-Active compensating controls at end of cycle: ___ (any active control keeps the verdict at Conditionally Aligned at best)
+| Condition | Result |
+|---|---|
+| Any open Critical? If yes → Misaligned |  |
+| No Critical but any open High? If yes → Conditionally Aligned |  |
+| Any active compensating control? At best Conditionally Aligned |  |
+| Any open question blocking a High? At best Conditionally Aligned |  |
+| All contracts match, findings closed, no blocking questions/active controls? Aligned |  |
 
----
+**Cycle 2 verdict:** Misaligned / Conditionally Aligned / Aligned  
+Critical open: ___ · High open: ___ · Medium open: ___ · Low open: ___  
+Active compensating controls: ___ · Blocking questions: ___
 
-## Section F — Cycle Verdict
+**Evidence-backed rationale:**
 
-Compute mechanically. Do not argue.
+____________________________________________________________________
 
-| Rule | Condition | Met? |
-|------|-----------|------|
-| Critical present? | Any critical finding open → Misaligned |  |
-| High present? | Any high finding open → Conditionally Aligned |  |
-| Active compensating control? | Any active → Conditionally Aligned |  |
-| Open question blocking a High? | Any → Conditionally Aligned |  |
-| All contracts match, all findings closed, no active controls → Aligned |  |  |
+## Section G — Sign-off
 
-Cycle 2 verdict: ________________
-
-Verdict justification (one paragraph, cite findings and contracts):
-
----
-
-## Section G — Sign-Off
-
-| Role | Name | Signature | Date |
-|------|------|-----------|------|
+| Role | Name | Signature / approval reference | Date |
+|---|---|---|---|
 | Auditor |  |  |  |
-| Prover |  |  |  |
-| Arbiter (must differ from owner, §10) |  |  |  |
-| System owner (required only if any High remains open, §8) |  |  |  |
+| Prover/service owner |  |  |  |
+| Arbiter |  |  |  |
+| System owner (required for High risk acceptance) |  |  |  |
 
-Next re-audit due: ______ · Carry-forward items: ______
+Next re-audit due: ______ · Evidence bundle location/hash: ______
 
----
-
-## Section H — Carry-Forward Summary
+## Section H — Carry-forward
 
 | Category | Count | IDs |
-|----------|-------|-----|
+|---|---:|---|
 | Open findings |  |  |
 | Blocked findings |  |  |
 | Contested findings |  |  |
 | Open questions |  |  |
 | Active compensating controls |  |  |
 | New findings this cycle |  |  |
+| Recurrences (new IDs) |  |  |
 
----
-
-Filling note: Sections A and B are the audit; Sections C–E are bookkeeping; Section F is arithmetic. If Section F's verdict disagrees with the narrative in Section G, the arithmetic wins — the narrative is rewritten to match, not the other way around.
+If Section F arithmetic conflicts with prose, correct the prose. Do not change counts to fit a preferred verdict.
