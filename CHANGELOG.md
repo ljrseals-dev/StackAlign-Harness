@@ -75,3 +75,16 @@ Next recommended work (in priority order):
     * pasv range set AND rule present   → no finding (the good case)
   Each finding family has its own good fixture so over-fire is detectable.
 - Total: 59 tests, all passing. Production code still untouched.
+
+## 2026-11-28 (continued) — filesystem overlap + symlink fixtures
+
+- Added `tests/test_filesystem.py` (8 cases) using real temp directories:
+    * no overlap                         → no finding (good case)
+    * equal roots                         → high contract_breach
+    * FTP inside web                      → high contract_breach
+    * web inside FTP                      → high contract_breach
+    * symlink web → FTP tree              → high contract_breach
+    * harmless symlink (elsewhere)        → ok(), no breach
+    * no symlinks                         → ok()
+    * missing web root                    → INSUFFICIENT_EVIDENCE
+- Total: 67 tests, all passing. Production code still untouched.
