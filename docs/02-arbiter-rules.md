@@ -1,73 +1,101 @@
-# Arbiter's Dispute-Resolution Rules — ljrseals-dev StackAlign
+# StackAlign Arbiter Rules — Evidence, Disputes, and Decisions
+
+**Purpose:** apply consistent evidence and severity rules to Layers 1–7. The Arbiter adjudicates; the Arbiter does not manufacture evidence or silently change the audit record.
 
 ## §1 Evidence hierarchy
 
-Findings must cite evidence at tier 1–3. Tier 4–6 only support open questions.
+Record artifact, capture time, source, scope, and integrity/hash where available.
 
-1. Live runtime state (iptables -L, fail2ban-client status, nginx -T as loaded)
-2. Configuration files on disk
-3. Service status and version output
-4. Log samples
-5. Operator statement
-6. Assumption / inference
+| Tier | Evidence | Permitted use |
+|---|---|---|
+| 1 | Live runtime state: loaded nginx config, active firewall rules, live Fail2Ban status, observed service behavior | Strongest basis for enforcement/runtime claims |
+| 2 | Configuration files actually present on disk, including effective includes and policy sources | Configured-intent claims; cannot override contradictory runtime evidence |
+| 3 | Service status/version/package metadata and captured log samples | Corroboration and implementation context |
+| 4 | Operator statement or ticket | Context and leads; insufficient alone for a finding |
+| 5 | Design document, intended configuration, prior report | Intended state, not proof of current state |
+| 6 | Assumption, inference, untested hypothesis | Open question only |
 
-## §2 Severity rubric (mechanical, not argued)
+A finding requires a direct Tier 1–3 artifact. Tier 4–6 may provide context but cannot be promoted into proof. References must be specific: evidence filename, command/output label, file/line, log event ID, test record, or hash. “Checked the server” is not a reference.
 
-| Severity | Condition |
-|----------|-----------|
-| Critical | Control fails open and is internet-reachable and failure is unobservable. All three required. |
-| High | A claimed security control is not enforced (contract breach), or a failure on an authentication/data boundary is silent. |
-| Medium | Control enforced but unobservable, or contract is brittle/ambiguous, or defense-in-depth layer missing. |
-| Low | Documentation, UX confusion, cosmetic drift. |
+## §2 Severity rubric
 
-Arbiter applies the rubric row-by-row. If two rows conflict, the higher row wins — no negotiation.
+| Severity | Mechanical condition |
+|---|---|
+| Critical | A control fails open, the exposure is internet-reachable, and the failure is unobservable. All three conditions are required. |
+| High | A claimed security control is not enforced; a contract breach crosses an authentication/data boundary; or a material security failure is silent. |
+| Medium | A control is enforced but unobservable; a contract is brittle/ambiguous; or a defense-in-depth control is missing. |
+| Low | Documentation, usability, or cosmetic drift without demonstrated security/availability impact. |
 
-## §3 Precedence when configs contradict
+Apply the highest row whose conditions are evidenced. Importance alone does not make a finding Critical. Do not lower severity to avoid escalation.
 
-1. Runtime over file — what the service actually loaded beats what the file says.
-2. Specific over general — a location ^~ beats a regex location; a per-jail setting beats [DEFAULT].
-3. Deny over allow — if one layer denies and another permits the same path/port, the audit treats the exposure as live until proven otherwise.
-4. Fail-closed over fail-open — when failure mode is ambiguous, assume fail-open for severity purposes.
-5. Newer timestamp wins — only within the same tier; never overrides 1–4.
+## §3 Precedence for conflicting evidence
 
-## §4 Ambiguity handling
+Apply in order:
 
-- An unresolved contract is not a finding. It becomes an open question with: owner, artifact needed, decision deadline.
-- Arbiter may not assign severity to an open question. Open questions appear in the report under a separate heading so they don't inflate the verdict.
-- If an open question blocks a Critical/High finding, the finding is held at its current severity and flagged [BLOCKED].
+1. **Runtime over file:** what the service loaded or packet filter enforces outranks an inactive source file.
+2. **Specific over general:** an effective location-specific nginx rule outranks a general rule; a per-jail setting outranks a default.
+3. **Effective behavior over textual appearance:** resolve actual path/port and rule ordering. If one layer denies and another permits the same traffic, treat exposure as present until effective behavior is demonstrated.
+4. **Unknown failure mode stays unknown:** do not infer fail-closed from silence. Record an open question where behavior cannot be established.
+5. **Timestamp recency within the same tier:** newer evidence supersedes older evidence only for the same system, scope, and state. Recency never overrides rules 1–4.
+
+Preserve both sides of a conflict and explain which rule resolved it.
+
+## §4 Ambiguity and open questions
+
+An unresolved fact is an **Open question**, not a finding. Every question has a unique Q-ID, precise wording, owner, required artifact/decision, due date, and linked findings/contracts.
+
+Do not assign severity to an open question. If it blocks a finding, retain the evidence-supported severity and mark the finding **[BLOCKED]**. A blocked flag does not reduce risk. If later evidence establishes a failure, intake it as a finding and preserve the question history.
 
 ## §5 Disagreement procedure
 
-1. Critic states finding + cited artifact.
-2. Prover either supplies contradicting tier-1/2 evidence or concedes.
-3. If evidence conflicts at the same tier, Arbiter applies §3 precedence.
-4. If still unresolved, the finding downgrades one severity step and is marked [CONTESTED].
-5. [CONTESTED] findings require a validation step before closure; they cannot be waived.
+1. Critic states claim, layer/contract, severity rationale, and artifact references.
+2. Prover supplies contradictory Tier 1–3 evidence or concedes. Unsupported assertion is not rebuttal.
+3. Arbiter checks source identity, timestamps, scope, and §3 precedence.
+4. If equally ranked evidence remains contradictory, mark **[CONTESTED]**, preserve both artifacts, and define a resolving test. Retain severity until a reasoned decision is recorded; dispute alone is not grounds to downgrade.
+5. A contested finding cannot close or be waived without the resolving validation.
+6. Record decision, evidence, reviewer, and date.
+
+A wording disagreement is not an evidence dispute.
 
 ## §6 Closure criteria
 
-A finding closes only when all three hold:
+A finding closes only when all three conditions hold:
 
-- The remediation is applied (config diff or runtime state shown).
-- The validation step is executed and its result recorded.
-- A re-audit of that layer and its adjacent contracts returns no recurrence.
+1. **Remediation applied:** config diff, deployed artifact, or runtime state proves the change.
+2. **Validation executed:** specified test was run and result/artifact recorded.
+3. **Re-audit clean:** affected layer and every adjacent contract named by the finding were re-audited without recurrence.
 
-Closure is recorded in the Remediation Ledger with the validation artifact reference. Verbal confirmation does not close a finding.
+All references are required. A planned test, config edit, or verbal assurance is not closure. If the issue recurs after closure, allocate a new ID and link it as a recurrence.
 
-## §7 No-weakening rule
+## §7 No-weakening and compensating controls
 
-A remediation may not reduce another layer's control unless a compensating control is named and the Arbiter signs off. Example: loosening limit_req to make the fail2ban jail fire is acceptable only if the ban threshold is tightened in the same change.
+A remediation must not weaken another layer without an explicit compensating control. Record the control weakened/removed, reason/scope, substitute, owner, Arbiter approval before implementation, expiry/review date, validation, and retirement criteria.
 
-## §8 Escalation
+No compensating control is Active until signed by the Arbiter. An active compensating control prevents an **Aligned** verdict. Retire or renew it explicitly; never let it expire silently.
 
-- Critical blocks any release or change window; owner signs off on the fix.
-- High requires either a fix or a documented accepted risk signed by the system owner, with an expiry date.
-- Medium/Low enter the backlog; no sign-off required, but they are re-audited next cycle.
+Example: loosening nginx rate limiting to make a Fail2Ban threshold reachable requires a paired, documented adjustment to the ban threshold or another effective control, with evidence for the combined behavior.
 
-## §9 Tie-break order for prioritization
+## §8 Escalation and risk acceptance
 
-Internet reachability → authentication boundary → data confidentiality → availability → UX/documentation.
+- **Critical:** blocks release/change window; remediation and owner decision are mandatory.
+- **High:** requires remediation or documented risk acceptance signed by the system owner, with scope, rationale, controls, and expiry.
+- **Medium/Low:** backlog and re-audit next cycle.
+- **Risk acceptance is not closure:** it records a business decision; it does not prove the control works or erase the finding.
+
+## §9 Prioritization tie-break
+
+For equal severity, prioritize: internet reachability → authentication boundary → data confidentiality/integrity → availability → observability → documentation/usability. Dependencies may require a prerequisite first; record that dependency.
 
 ## §10 Arbiter neutrality
 
-The Arbiter does not author findings and does not run the audit. The Arbiter only: applies the rubric, resolves precedence, records closures, and enforces §7. If the Arbiter is also the system owner, §8 sign-offs require a second reviewer.
+The Arbiter does not author findings or run the audit. The Arbiter applies the rubric/evidence hierarchy, resolves disputes, approves compensating controls, records closure decisions, and enforces §7.
+
+The Arbiter should be independent of the system owner. If one person must hold both roles, a second reviewer approves Critical/High risk acceptance and compensating-control decisions.
+
+## §11 Verdict consistency
+
+- Any open Critical → **Misaligned**.
+- No Critical, but any open High, active compensating control, or unresolved question blocking a High → **Conditionally Aligned**.
+- **Aligned** only when required contracts match, findings are closed, no blocking questions remain, and no compensating control is active.
+
+The verdict narrative must agree with register arithmetic. Risk acceptance does not count as closure.
