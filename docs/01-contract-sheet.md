@@ -1,107 +1,126 @@
-# Populated Contract Sheet — ljrseals-dev StackAlign
+# StackAlign Contract Sheet — Layers 1–7
 
-Status vocabulary: Verified (evidence inspected and matches), Suspect (evidence suggests mismatch), Unverified (artifact not yet inspected), Open question (ambiguous, needs owner decision).
+**Scope:** edge firewall, nginx TLS/routing, Fail2Ban, vsftpd, filesystem separation, and observability.  
+**Status:** Contract definition and illustrative baseline only. No live host state is asserted.
 
----
+## Status vocabulary
 
-## Layer 1 · edge-firewall (UFW)
+Use only: **Verified** (evidence inspected and matches), **Suspect** (evidence suggests mismatch), **Unverified** (artifact not inspected), **Open question** (owner decision or fact required). Missing evidence is never a pass.
 
-| Field | Content |
-|-------|---------|
-| Promise to next layer | Only 22/80/443 reach the host from the internet; FTP passive range 40000–40100 reachable only from the admin IP; fail2ban ban rules take effect. |
-| Enforcement key | ufw default deny incoming + explicit allow rules + rule insertion order |
-| Evidence artifact | ufw status verbose, /etc/ufw/user.rules, iptables -L -n --line-numbers after a controlled test ban |
-| Status | Suspect — ban-ordering contract with fail2ban unproven |
-| Assumptions needing validation | (a) UFW evaluates fail2ban chains before default-deny; (b) passive range allowed; (c) admin IP is static or in a documented CIDR |
+## Layer 1 — edge-firewall (UFW / packet filter)
 
-## Layer 2 · nginx-tls
+| Field | Contract |
+|---|---|
+| Promise | Only approved services are reachable. Intended public surface: 22/80/443. If FTP is required, its passive range is restricted to the approved administrator CIDR. Fail2Ban bans become effective packet-filter rules. |
+| Enforcement | Default-deny inbound; explicit source-scoped allow rules; IPv4/IPv6 policy; effective Fail2Ban chain and rule ordering. |
+| Evidence | ufw status verbose; UFW rules; iptables/nftables rules with ordering; listener inventory; controlled test-ban result. |
+| Failure modes | Unintended public port; broad passive FTP exposure; ban chain shadowed; IPv4/IPv6 divergence. |
+| Example status | Suspect — ban ordering and passive-range scope require runtime proof. |
 
-| Field | Content |
-|-------|---------|
-| Promise to layer 3 | All traffic arrives as HTTPS on 443; no plaintext reaches routing; no downgrade path. |
-| Enforcement key | return 301 https://… in the :80 block; ssl_protocols TLSv1.2 TLSv1.3; HSTS header |
-| Evidence artifact | site conf, nginx -T, local openssl s_client handshake |
-| Status | Suspect — TLS enforced, HSTS absent (Medium) |
-| Assumptions needing validation | (a) cert covers all hostnames in use; (b) no ssl_protocols override in a conflicting conf.d file; (c) redirect happens in a separate server block, not a location |
+Acceptance: default inbound deny for enabled address families; each allow rule has an approved service and source; no undeclared public listener; FTP passive range matches vsftpd and is source-scoped; controlled ban demonstrably blocks traffic.
 
-## Layer 3 · nginx-routing
+## Layer 2 — nginx TLS termination
 
-| Field | Content |
-|-------|---------|
-| Promise to layer 4 | /ftp/ unreachable by any URI; /pdf/ requires auth; warning page served only via error_page; rate limits applied and logged in a fail2ban-parseable format. |
-| Enforcement key | location ^~ /ftp/ { deny all; }; auth_basic + auth_basic_user_file; internal on warning; limit_req/limit_conn |
-| Evidence artifact | nginx -T, perms on /etc/nginx/.htpasswd-pdf, find /var/www/ljrseals-dev -type l -ls |
-| Status | Suspect — deny rule correctness is contingent on layer 6 |
-| Assumptions needing validation | (a) no alias/symlink/root reaches FTP files; (b) .htpasswd-pdf is root:www-data 640; (c) limit_req excess rate can actually reach the fail2ban threshold |
+| Field | Contract |
+|---|---|
+| Promise | HTTP redirects to HTTPS; TLS accepts approved protocol versions; routing receives the intended HTTPS request context. |
+| Enforcement | Dedicated port-80 redirect server; TLS 1.2/1.3 policy; valid certificate; HSTS only after hostname scope is known. |
+| Evidence | Loaded nginx -T; site configuration; service/version; certificate inspection; authorized handshake and response headers. |
+| Failure modes | Plaintext route; downgrade; invalid/wrong certificate; included config override; unsafe HSTS scope. |
+| Example status | Suspect — HSTS absence is an illustrative concern; hostname inventory and loaded config remain to be checked. |
 
-## Layer 4 · fail2ban
+Acceptance: port 80 redirects; loaded config enforces TLS 1.2+ without conflicting overrides; certificate covers every hostname; HSTS scope is safe and supported by a complete hostname inventory.
 
-| Field | Content |
-|-------|---------|
-| Promise to layer 1 | A ban in any jail becomes an effective firewall block. |
-| Enforcement key | jail.local per-jail logpath/filter/maxretry/findtime/banaction; filter regexes |
-| Evidence artifact | fail2ban-client status \<jail\>, fail2ban-regex \<sample\> \<filter\>, iptables -L -n during a test ban |
-| Status | Suspect — two independent contract risks |
-| Assumptions needing validation | (a) vsftpd log format matches filter (F-01); (b) nginx-limit-req threshold reachable (F-02); (c) banaction=ufw not shadowed (F-04) |
+## Layer 3 — nginx routing and application boundary
 
-## Layer 5 · vsftpd
+| Field | Contract |
+|---|---|
+| Promise | FTP content is unreachable through the web namespace; PDF content requires authentication; warning/error content is not directly browsable; rate-limit events are parseable by Fail2Ban. |
+| Enforcement | Explicit /ftp/ denial; auth_basic and protected password-file path for /pdf/; internal-only warning location; limit_req/limit_conn and suitable logging. |
+| Evidence | Loaded nginx -T; password-file metadata only; web-root symlink inventory; alias/root targets; authorized response tests; error-log samples. |
+| Failure modes | Location precedence bypass; alias/root to FTP; symlink bridge; exposed warning page; weak password-file permissions; jail threshold unreachable. |
+| Example status | Suspect — denial depends on Layer 6; rate-limit-to-jail contract is separately unresolved. |
 
-| Field | Content |
-|-------|---------|
-| Promise to layer 4 | Every login attempt and failure is written to the log path the jail reads, in a parseable format. |
-| Promise to layer 1 | Passive transfers use exactly 40000–40100. |
-| Enforcement key | xferlog_std_format, vsftpd_log_file, pasv_min_port/pasv_max_port, ssl_enable, chroot_local_user, anonymous_enable=NO |
-| Evidence artifact | /etc/vsftpd.conf, a sample log line, one local passive-mode transfer |
-| Status | Suspect — xferlog/format mismatch (F-01); passive range vs firewall (F-03) |
-| Assumptions needing validation | (a) log format matches filter; (b) allow_writeable_chroot=NO and chroot root is not writable; (c) TLS cert path valid |
+Acceptance: /ftp/ denied for relevant URI forms; no alternate alias/root reaches FTP; /pdf/ authentication and password-file permissions verified; warning page internal-only; rate-limit events logged at the level/format expected by the active jail.
 
-## Layer 6 · filesystem
+## Layer 4 — Fail2Ban detection and ban action
 
-| Field | Content |
-|-------|---------|
-| Promise to layer 3 | No path, alias, or symlink under the web root resolves to FTP content. |
-| Enforcement key | Root separation (/var/www/ljrseals-dev vs /srv/ljrseals-dev-ftp), ownership/permissions, absence of symlinks |
-| Evidence artifact | find /var/www/ljrseals-dev -type l -ls, ls -ld on both roots, realpath on any suspicious entry |
-| Status | Unverified — this is the load-bearing assumption for layer 3's deny rule |
-| Assumptions needing validation | (a) no symlink bridging roots; (b) no alias directive in nginx -T output pointing at /srv/…; (c) autoindex off |
+| Field | Contract |
+|---|---|
+| Promise | Filters detect real failures from Layers 3 and 5, and a triggered ban is enforced by Layer 1. |
+| Enforcement | Per-jail filter, backend, logpath, maxretry, findtime, bantime, banaction, and effective packet-filter behavior. |
+| Evidence | fail2ban-client status; per-jail status/logpath; fail2ban-regex against representative samples; controlled ban and firewall listing. |
+| Failure modes | Filter/log mismatch; wrong logpath; unreachable threshold; inactive jail; ineffective/shadowed ban action. |
+| Example status | Suspect — illustrative F-01, F-02, F-04. |
 
-## Layer 7 · observability
+Acceptance: required jails active; representative real-format event matches; threshold reachable in authorized bounded test; controlled ban increments jail count and creates an effective firewall block.
 
-| Field | Content |
-|-------|---------|
-| Promise to all layers | Any failure in layers 1–6 is detectable within one log-rotation window and reaches a human. |
-| Enforcement key | logrotate coverage, journald retention, fail2ban status checks, alert destination |
-| Evidence artifact | /etc/logrotate.d/* for nginx/vsftpd/fail2ban, journalctl --disk-usage, alert rule config |
-| Status | Suspect — no evidence of an alert on ban-spike or 403-spike (Observability gap) |
-| Assumptions needing validation | (a) rotation doesn't delete logs before fail2ban reads them; (b) someone owns the alert; (c) the warning page's 403s are counted |
+## Layer 5 — vsftpd service and FTP data channel
 
----
+| Field | Contract |
+|---|---|
+| Promise | If FTP is approved, login and data are protected; anonymous access disabled; local users jailed; failures logged in the format/path consumed by Fail2Ban; passive ports match Layer 1. |
+| Enforcement | anonymous_enable=NO; TLS; force_local_logins_ssl=YES; force_local_data_ssl=YES; chroot policy; native log settings; explicit passive range. |
+| Evidence | vsftpd.conf; service status; sample log line; regex test; authorized failed-login test; authorized passive transfer and negotiated port. |
+| Failure modes | Cleartext; anonymous access; jail escape; unparseable logs; passive failure or broad firewall exposure. |
+| Example status | Suspect — illustrative F-01/F-03; production need for FTP is an owner question. |
+
+Acceptance: owner confirms FTP requirement; otherwise disable service/exposure. If enabled, verify anonymous/TLS/chroot policy, certificate, actual log format/path and jail match, passive range and firewall scope.
+
+## Layer 6 — filesystem separation and path resolution
+
+| Field | Contract |
+|---|---|
+| Promise | FTP storage cannot be served through the web root by symlink, alias, alternate root, bind mount, or other path bridge. Sensitive auth files are not web-readable. |
+| Enforcement | Separate roots; ownership/mode policy; no cross-root symlink; review loaded nginx alias/root; controlled mount layout. |
+| Evidence | realpath of roots/targets; symlink inventory; mount table; loaded nginx -T; directory and password-file metadata. |
+| Failure modes | FTP files served over HTTPS; deny bypass; credentials exposed; unexpected mount bridge. |
+| Example status | Unverified — load-bearing dependency for Layer 3 denial. |
+
+Acceptance: roots resolve separately; every web-root symlink is resolved; no target enters FTP storage; loaded aliases/roots and mounts do not bridge roots; sensitive files have approved metadata. **Gate:** Layer 3 /ftp/ denial cannot be Verified while these checks are Suspect or Unverified.
+
+## Layer 7 — observability, retention, and human response
+
+| Field | Contract |
+|---|---|
+| Promise | Relevant failures in Layers 1–6 remain detectable through log rotation and reach a named human within the agreed response window. |
+| Enforcement | Log generation/rotation/retention; Fail2Ban health; alert rules/destinations; ownership and response expectations. |
+| Evidence | logrotate config; journald retention; log samples; alert rules/routes; synthetic delivery record; on-call ownership. |
+| Failure modes | Rotation breaks readers; alert never fires; no recipient; no owner; 401/403 or ban spikes invisible. |
+| Example status | Suspect — illustrative F-07; no live alert delivery is asserted. |
+
+Acceptance: relevant logs retained; rotation does not break readers; ban-spike and 401/403 alerts defined; synthetic event reaches named recipient; response and escalation documented.
 
 ## Adjacent-layer contract matrix
 
-| Contract | Promise | Expected input | Failure mode if broken | Status |
-|----------|---------|----------------|------------------------|--------|
-| 1 → 2 | 80/443 reachable | nginx listening | Site unreachable or plaintext leak | Match (assumed) |
-| 2 → 3 | Requests arrive as HTTP after TLS | Routing server block | Redirect loop or plaintext bypass | Match if redirect is a separate block |
-| 3 → 4 | Auth/limit failures land in error.log in filter format | fail2ban nginx-http-auth, nginx-limit-req | Jails idle; brute force unbanned | Suspect (F-02) |
-| 4 → 5 | vsftpd log parseable by filter | [vsftpd] jail | FTP brute force unbanned | Breach (F-01) |
-| 5 → 1 | Passive range open | UFW allow rule | Transfers fail or force active mode | Breach (F-03) |
-| 5 → 6 | Chroot root outside web root | Path separation | FTP files served over HTTPS | Unverified (F-06) |
-| 6 → 3 | Deny rule cannot be bypassed | No symlink/alias | /ftp/ content exposed | Unverified (F-06) |
-| 7 → all | Failures observable | Logs rotated, alerts fire | Silent failure | Gap (F-07) |
+| Contract | Producer promise → consumer expectation | Required evidence | Example state |
+|---|---|---|---|
+| 1→2 | Firewall reachability → intended nginx listener | Firewall rules + listener/handshake | Unverified pending runtime check |
+| 2→3 | TLS termination → correct routing context | Loaded config + response test | Suspect |
+| 3→4 | nginx failure logs → parseable jail events | Log sample + regex + jail status | Suspect (F-02) |
+| 4→1 | Fail2Ban ban → effective firewall block | Controlled ban + ordered rules | Suspect (F-04) |
+| 4→5 | Jail filter ← vsftpd log format/path | Config + sample + regex result | Suspect (F-01) |
+| 5→1 | Passive range → source-scoped firewall allow | Config + negotiated port + rules | Suspect (F-03) |
+| 5→6 | FTP storage → separated filesystem | realpath, mounts, symlink inventory | Unverified (F-06) |
+| 6→3 | Path isolation → nginx denial cannot be bypassed | aliases/roots + path resolution | Unverified (F-06) |
+| 7→all | Event generation → human response | Synthetic event + delivery record | Suspect (F-07) |
 
----
+## Illustrative finding index
 
-## Finding Register (carried forward from the audit)
+F-01 log format/filter mismatch (4→5, High); F-02 nginx limit events may not reach jail threshold (3→4, Medium); F-03 passive range/firewall mismatch (5→1, High); F-04 ban enforcement/order unproven (4→1, Medium); F-05 HSTS absent (Layer 2, Medium); F-06 possible filesystem path bridge (6→3, conditional); F-07 alert delivery unproven (Layer 7, Medium).
 
-| ID | Layer | Type | Severity | One-line evidence |
-|----|-------|------|----------|-------------------|
-| F-01 | 4→5 | contract_breach | High | xferlog_std_format=YES vs filter expecting vsftpd format |
-| F-02 | 3→4 | observability_gap | Medium | limit_req excess rate may never reach maxretry within findtime |
-| F-03 | 5→1 | contract_breach | High | Passive range 40000–40100 not matched by a UFW allow rule |
-| F-04 | 1→4 | misalignment | Medium | banaction=ufw rule ordering unproven |
-| F-05 | 2 | observability_gap | Medium | HSTS absent |
-| F-06 | 6→3 | contract_breach | High (if confirmed) | Symlink/alias path from web root to FTP root |
-| F-07 | 7 | observability_gap | Medium | No alert on ban-spike or 403-spike |
+These are examples, not live-host findings. A real cycle requires dated audit artifacts.
 
-**Note:** These findings illustrate the harness. They are **not** findings against any real host until a live audit is run.
+## Layer sign-off
+
+| Layer | Status | Evidence bundle / refs | Auditor | Date |
+|---|---|---|---|---|
+| 1 — edge firewall |  |  |  |  |
+| 2 — nginx TLS |  |  |  |  |
+| 3 — nginx routing |  |  |  |  |
+| 4 — Fail2Ban |  |  |  |  |
+| 5 — vsftpd |  |  |  |  |
+| 6 — filesystem |  |  |  |  |
+| 7 — observability |  |  |  |  |
+
+A passing configuration inspection does not prove runtime behavior. Dynamic proof is separate.
