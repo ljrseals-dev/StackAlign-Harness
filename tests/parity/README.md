@@ -1,6 +1,6 @@
 # Python/C++ parity runner
 
-The six C++ check translation units are currently explicit insufficient-evidence stubs. This runner is scaffolding, not a passing parity suite.
+The C++ vsftpd module has a partial configuration-only implementation; five other check translation units remain explicit insufficient-evidence stubs. This runner is scaffolding, not a passing parity suite.
 
 ## Python golden capture
 
@@ -10,9 +10,9 @@ Run:
 python3 tests/parity/run_parity.py --capture-python-goldens
 ```
 
-The fixture manifest provides canned output for command shims. The runner creates temporary executable shims in each backend's output directory, prepends them to `PATH`, and sets `STACKALIGN_FIXTURE_MODE=1` and `STACKALIGN_FIXTURE_ROOT`. It passes fixture paths for the web root, FTP root, and vsftpd config.
+The fixture manifest provides canned output for command shims and a `rootfs/` snapshot for fixed `/etc` and `/var` file reads. The runner sets `STACKALIGN_FIXTURE_ROOTFS`; the Python auditor redirects only those system paths into that tree. Missing fixture files remain missing and never fall back to the host. The runner creates temporary executable shims in each backend's output directory, prepends them to `PATH`, and sets `STACKALIGN_FIXTURE_MODE=1` and `STACKALIGN_FIXTURE_ROOT`. It passes fixture paths for the web root, FTP root, and vsftpd config.
 
-**Isolation limitation:** the current Python auditor also reads fixed `/etc` paths (UFW defaults, logrotate policies, and Fail2Ban config). Command shims alone do not isolate those reads. Therefore current golden capture is useful for plumbing and initial characterization, but must not be treated as a hermetic or cross-run stable oracle until a fixture-filesystem adapter is added.
+**Isolation boundary:** fixed `/etc` and `/var` file reads performed through the auditor's fixture-aware helpers are redirected into `rootfs/`. The adapter is opt-in and production behavior is unchanged when `STACKALIGN_FIXTURE_ROOTFS` is unset. Missing fixture files do not fall back to the host. This is not a general syscall sandbox; any new direct host-path access must be routed through the adapter.
 
 ## Comparison
 
@@ -38,8 +38,9 @@ No runner may modify host firewall/service state. The C++ shell helper currently
 
 ## Status
 
-- Runner and report normalizer: written; test status pending CI.
+- Runner and report normalizer: written; CI test status pending for this revision.
+- Fixed `/etc` and `/var` file reads: fixture-root adapter and unit tests written; tests not yet run on this revision.
 - Python-only golden capture: implemented, NOT RUN.
-- C++ check modules: all six remain stubs; parity comparison is expected to fail.
+- C++ check modules: vsftpd config checks are partial; five modules remain stubs; parity comparison is expected to fail. CMake build not yet run on this revision.
 - Nginx edge corpus: written; not yet consumed by a parser test.
 - No live-host audit, dynamic test, or Layer 8/10 claim is made.
