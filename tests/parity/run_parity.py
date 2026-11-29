@@ -135,13 +135,35 @@ def default_command(kind: str, fixture: Path, out: Path) -> list[str]:
     ]
 
 
+def prepare_shims(fixture: Path, out: Path, manifest: dict[str, Any]) -> Path:
+    shim_dir = out / "bin"
+    shim_dir.mkdir(parents=True, exist_ok=True)
+    command_map = manifest.get("commands", {})
+    if not isinstance(command_map, dict):
+        raise ValueError(f"{fixture.name}: commands must be an object")
+    shim_source = """#!/usr/bin/env python3
+import json, os, sys
+commands = json.loads(os.environ.get("STACKALIGN_FIXTURE_COMMANDS", "{}"))
+name = os.path.basename(sys.argv[0])
+sys.stdout.write(str(commands.get(name, "")))
+"""
+    for name in ("nginx", "ufw", "iptables", "ip6tables", "nft",
+                 "fail2ban-client", "fail2ban-regex"):
+        target = shim_dir / name
+        target.write_text(shim_source, encoding="utf-8")
+        target.chmod(0o755)
+    return shim_dir
+
+
 def run_backend(kind: str, fixture: Path, out: Path,
-                template: list[str] | None, timeout: int) -> tuple[dict[str, Any], int]:
+                template: list[str] | None, timeout: int,
+                manifest: dict[str, Any]) -> tuple[dict[str, Any], int]:
     out.mkdir(parents=True, exist_ok=True)
-    shim_dir = fixture / "bin"
+    shim_dir = prepare_shims(fixture, out, manifest)
     env = os.environ.copy()
     env["STACKALIGN_FIXTURE_MODE"] = "1"
     env["STACKALIGN_FIXTURE_ROOT"] = str(fixture)
+    env["STACKALIGN_FIXTURE_COMMANDS"] = json.dumps(manifest.get("commands", {}))
     env["PATH"] = str(shim_dir) + os.pathsep + env.get("PATH", "")
     command = command_for(template, fixture, out) if template else default_command(kind, fixture, out)
     result = subprocess.run(
@@ -168,8 +190,10 @@ def discover_fixtures(names: list[str]) -> list[Path]:
         paths = [FIXTURES / name for name in names]
     else:
         paths = sorted(p for p in FIXTURES.iterdir() if p.is_dir())
+    if not names:
+        paths = [p for p in paths if (p / "case.json").is_file()]
     if not paths:
-        raise ValueError(f"no fixture directories under {FIXTURES}")
+        raise ValueError(f"no runnable fixture directories under {FIXTURES}")
     for path in paths:
         if not path.is_dir() or not (path / "case.json").is_file():
             raise ValueError(f"invalid fixture directory: {path}")
@@ -210,7 +234,7 @@ def main() -> int:
         with tempfile.TemporaryDirectory(prefix=f"stackalign-{fixture.name}-") as td:
             base = Path(td)
             py_report, py_code = run_backend(
-                "python", fixture, base / "python", py_template, args.timeout)
+                "python", fixture, base / "python", py_template, args.timeout, manifest)
             if args.capture_python_goldens:
                 golden = GOLDENS / f"{fixture.name}.json"
                 golden.parent.mkdir(parents=True, exist_ok=True)
@@ -222,7 +246,7 @@ def main() -> int:
                 print(f"CAPTURED {fixture.name}: {golden.relative_to(ROOT)}")
                 continue
             cpp_report, cpp_code = run_backend(
-                "cpp", fixture, base / "cpp", cpp_template, args.timeout)
+                "cpp", fixture, base / "cpp", cpp_template, args.timeout, manifest)
             differences = []
             if py_report != cpp_report:
                 for field in ("verdict", "findings", "insufficient_evidence"):
