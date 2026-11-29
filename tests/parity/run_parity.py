@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Run the same hermetic fixture against the Python and C++ StackAlign CLIs.
 
-The fixture's bin/ directory contains command shims (nginx, ufw,
-fail2ban-client, fail2ban-regex, iptables, etc.) that print checked-in
-snapshots. No real host command should be reached in fixture mode.
+The runner creates temporary command shims (nginx, ufw, fail2ban-client,
+fail2ban-regex, iptables, etc.) from each fixture's checked-in command
+snapshots. Fixed /etc reads in the Python auditor are not yet isolated.
 
 Python-only golden capture is intentionally supported while C++ checks are
 stubs. Comparison mode is strict: a missing C++ report or any semantic
