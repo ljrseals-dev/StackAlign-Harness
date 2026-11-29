@@ -74,9 +74,38 @@ def sh(args: List[str], timeout: int = 30) -> Optional[str]:
         return f"[error: {e}]"
 
 
+def fixture_system_path(path: str) -> str:
+    """Map absolute host configuration paths into a fixture root when opted in.
+
+    Only /etc and /var paths are redirected. Without STACKALIGN_FIXTURE_ROOTFS,
+    production behavior is unchanged. Missing fixture files remain missing; the
+    adapter never falls back to reading the real host path.
+    """
+    root = os.environ.get("STACKALIGN_FIXTURE_ROOTFS")
+    if not root or not os.path.isabs(path):
+        return path
+    normalized = os.path.normpath(path)
+    if normalized == "/etc" or normalized.startswith("/etc/") or \
+            normalized == "/var" or normalized.startswith("/var/"):
+        return os.path.join(root, normalized.lstrip("/"))
+    return path
+
+
+def fixture_exists(path: str) -> bool:
+    return os.path.exists(fixture_system_path(path))
+
+
+def fixture_stat(path: str):
+    return os.stat(fixture_system_path(path))
+
+
+def fixture_glob(pattern: str):
+    return glob.glob(fixture_system_path(pattern))
+
+
 def read(path: str) -> Optional[str]:
     try:
-        with open(path, errors="replace") as f:
+        with open(fixture_system_path(path), errors="replace") as f:
             return f.read()
     except Exception:
         return None
@@ -258,7 +287,7 @@ def check_vsftpd(R, E, jails, cfg_path="/etc/vsftpd.conf"):
                   "fail2ban-client get vsftpd logpath")
         else:
             R.ok(f"vsftpd native log {native_file} matches jail logpath")
-            out = sh(["fail2ban-regex", native_file, "vsftpd"], 60) if os.path.exists(native_file) else None
+            out = sh(["fail2ban-regex", native_file, "vsftpd"], 60) if fixture_exists(native_file) else None
             if out is not None:
                 E.add("fail2ban-regex.vsftpd", out, f"fail2ban-regex {native_file} vsftpd")
     return v
@@ -591,12 +620,12 @@ def check_filesystem(R, E, web_root, ftp_root, nginx_facts):
     # world access (0o027), and note if the configured path doesn't exist.
     htp_paths = (nginx_facts or {}).get("htpasswd_paths", ["/etc/nginx/.htpasswd-pdf"])
     for htp in set(htp_paths):
-        if not os.path.exists(htp):
+        if not fixture_exists(htp):
             R.need("nginx-routing",
                    f"auth_basic_user_file {htp} does not exist",
                    f"ls -l {htp}")
             continue
-        st = os.stat(htp)
+        st = fixture_stat(htp)
         if st.st_mode & 0o027:                             # FIX: catch group write too
             R.add("nginx-routing", "safety_risk", "medium", htp, "filesystem",
                   f"mode {oct(st.st_mode & 0o777)} allows group write or world access",
@@ -628,7 +657,7 @@ def check_observability(R, E):
                   "raise `rotate`", f"logrotate -d {p}")
 
     jail_files = ["/etc/fail2ban/jail.local"] + \
-                 glob.glob("/etc/fail2ban/jail.d/*.local") + \
+                 fixture_glob("/etc/fail2ban/jail.d/*.local") + \
                  ["/etc/fail2ban/jail.conf"]
     jl = "".join(read(p) or "" for p in jail_files)
     if not re.search(r"^\s*(action|banaction)\s*=.*(mw|mwl|notify|webhook|sendmail)",
