@@ -63,21 +63,23 @@ void check_fail2ban(Report& report, Evidence& evidence) {
         }
     }
 
-    // Preserve the per-jail settings as evidence. These values are required
-    // for the next parity increment (filter/logpath/action correlations).
-    // Do not treat command availability or a running jail as proof its filter
-    // matches the intended log stream.
-    for (const auto& jail : jails) {
+    // Query only fixed, allowlisted jail names. Never interpolate a jail
+    // name parsed from daemon output into the shell-based command helper.
+    for (const auto& item : required) {
+        bool found = false;
+        for (const auto& jail : jails) found = found || jail == item.name;
+        if (!found) continue;
+        const std::string jail = item.name;
         const std::string prefix = "fail2ban-jail-" + sanitize(jail);
-        std::string settings = "{\n";
+        std::string settings = "{\\n";
         const char* keys[] = {"logpath", "maxretry", "findtime", "bantime", "actions"};
         for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); ++i) {
             const std::string command = std::string("fail2ban-client get ") +
                                         jail + " " + keys[i];
             const std::string value = sh(command, 10);
-            settings += "  \"" + std::string(keys[i]) + "\": \"" +
-                        jesc(trim_copy(value)) + "\"";
-            settings += (i + 1 == sizeof(keys) / sizeof(keys[0])) ? "\n" : ",\n";
+            settings += "  \\"" + std::string(keys[i]) + "\\": \\"" +
+                        jesc(trim_copy(value)) + "\\"";
+            settings += (i + 1 == sizeof(keys) / sizeof(keys[0])) ? "\\n" : ",\\n";
         }
         settings += "}";
         evidence.add(prefix, settings, "fail2ban-client get " + jail + " ...");
