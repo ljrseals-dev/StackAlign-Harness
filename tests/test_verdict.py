@@ -23,8 +23,8 @@ Rules under test (from Report.verdict and assert_baseline in v2):
 
   assert_baseline regression when
     current verdict rank > baseline rank, OR
-    a new critical/high finding (by id) appears that was not
-      critical/high in the baseline.
+    a new finding appears, an existing finding becomes more severe,
+    or the overall verdict worsens (stable layer/key identity).
   Disappeared high findings are noted but do not fail the gate.
 """
 import json
@@ -136,27 +136,27 @@ class TestAssertBaseline(unittest.TestCase):
     def test_new_high_finding_is_regression(self):
         path = self._write_baseline("Aligned", findings=[])
         current = {
-            "verdict": "Misaligned",
-            "findings": [{"id": "F-01", "severity": "high", "key": "x"}],
+            "verdict": "Conditionally Aligned",
+            "findings": [{"id": "F-01", "layer": "l", "severity": "high", "key": "x"}],
         }
         ok, msgs = assert_baseline(current, path)
         self.assertFalse(ok)
         self.assertTrue(any("new high finding" in m for m in msgs))
 
     def test_existing_high_finding_not_new_regression(self):
-        path = self._write_baseline("Misaligned", findings=[
-            {"id": "F-01", "severity": "high", "key": "x"},
+        path = self._write_baseline("Conditionally Aligned", findings=[
+            {"id": "F-01", "layer": "l", "severity": "high", "key": "x"},
         ])
         current = {
-            "verdict": "Misaligned",
-            "findings": [{"id": "F-01", "severity": "high", "key": "x"}],
+            "verdict": "Conditionally Aligned",
+            "findings": [{"id": "F-01", "layer": "l", "severity": "high", "key": "x"}],
         }
         ok, msgs = assert_baseline(current, path)
         self.assertTrue(ok)
 
     def test_resolved_high_is_noted_but_does_not_fail(self):
-        path = self._write_baseline("Misaligned", findings=[
-            {"id": "F-01", "severity": "high", "key": "x"},
+        path = self._write_baseline("Conditionally Aligned", findings=[
+            {"id": "F-01", "layer": "l", "severity": "high", "key": "x"},
         ])
         current = {"verdict": "Aligned", "findings": []}
         ok, msgs = assert_baseline(current, path)
