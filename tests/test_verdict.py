@@ -141,7 +141,7 @@ class TestAssertBaseline(unittest.TestCase):
         }
         ok, msgs = assert_baseline(current, path)
         self.assertFalse(ok)
-        self.assertTrue(any("new high finding" in m for m in msgs))
+        self.assertTrue(any("new finding" in m for m in msgs))
 
     def test_existing_high_finding_not_new_regression(self):
         path = self._write_baseline("Conditionally Aligned", findings=[
