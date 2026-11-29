@@ -63,5 +63,7 @@ static auditor. Layer 9 provenance remains partial. A successful CMake build
 proves compilation only, not report parity, read-only behavior, host safety,
 runtime enforcement, or production suitability.
 
-**Validation record for this work branch:** tests are pending CI. No fixture
-parity has been run or claimed. No live-host audit has been performed.
+**Validation record for this work branch:** source and tests are written, not run
+in this environment. No Actions run is associated with the latest commit yet;
+CMake build and Python contract tests are pending. No fixture parity has been run
+or claimed. No live-host audit has been performed.
