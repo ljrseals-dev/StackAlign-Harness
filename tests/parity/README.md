@@ -12,7 +12,7 @@ python3 tests/parity/run_parity.py --capture-python-goldens
 
 The fixture manifest provides canned output for command shims and a `rootfs/` snapshot for fixed `/etc` and `/var` file reads. The runner sets `STACKALIGN_FIXTURE_ROOTFS`; the Python auditor redirects only those system paths into that tree. Missing fixture files remain missing and never fall back to the host. The runner creates temporary executable shims in each backend's output directory, prepends them to `PATH`, and sets `STACKALIGN_FIXTURE_MODE=1` and `STACKALIGN_FIXTURE_ROOT`. It passes fixture paths for the web root, FTP root, and vsftpd config.
 
-**Isolation limitation:** the current Python auditor also reads fixed `/etc` paths (UFW defaults, logrotate policies, and Fail2Ban config). Command shims alone do not isolate those reads. Therefore current golden capture is useful for plumbing and initial characterization, but must not be treated as a hermetic or cross-run stable oracle until a fixture-filesystem adapter is added.
+**Isolation boundary:** fixed `/etc` and `/var` file reads performed through the auditor's fixture-aware helpers are redirected into `rootfs/`. The adapter is opt-in and production behavior is unchanged when `STACKALIGN_FIXTURE_ROOTFS` is unset. Missing fixture files do not fall back to the host. This is not a general syscall sandbox; any new direct host-path access must be routed through the adapter.
 
 ## Comparison
 
@@ -38,7 +38,8 @@ No runner may modify host firewall/service state. The C++ shell helper currently
 
 ## Status
 
-- Runner and report normalizer: written; CI test status pending for this revision.\n- Fixed `/etc` and `/var` file reads: fixture-root adapter written and unit-tested in the Python contract suite; no host fallback when enabled.
+- Runner and report normalizer: written; CI test status pending for this revision.
+- Fixed `/etc` and `/var` file reads: fixture-root adapter written and unit-tested in the Python contract suite; no host fallback when enabled.
 - Python-only golden capture: implemented, NOT RUN.
 - C++ check modules: all six remain stubs; parity comparison is expected to fail.
 - Nginx edge corpus: written; not yet consumed by a parser test.
