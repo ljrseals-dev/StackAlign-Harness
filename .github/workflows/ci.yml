@@ -2,7 +2,7 @@ name: StackAlign Harness CI
 
 on:
   push:
-    branches: [main, "finish/**"]
+    branches: [main, "finish/**", "docs/**"]
   pull_request:
     branches: [main]
 
