@@ -20,8 +20,8 @@
       "file": "src/checks_fail2ban.cpp",
       "function": "check_fail2ban",
       "layer": "fail2ban",
-      "status": "stub",
-      "reason": "jail discovery/filter/logpath/action checks not ported"
+      "status": "partial",
+      "reason": "required running-jail discovery and per-required-jail setting evidence ported; nginx correlation and action/backend enforcement gaps remain"
     },
     {
       "file": "src/checks_firewall.cpp",
