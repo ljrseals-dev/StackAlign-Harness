@@ -3,22 +3,64 @@
 **Status: foundation only — not auditor parity.**
 
 The Python implementation in `scripts/stackalign_audit.py` remains the canonical
-Layers 1–7 auditor. The C++17 target is an experimental foundation for native
-report/evidence/baseline primitives and CLI wiring.
+Layers 1–7 auditor. The C++17 target compiles, but all six host-check translation
+units remain explicit insufficient-evidence stubs:
 
-- The C++ host-check translation units are not proven equivalent to the Python
-  checks.
-- The C++ nginx inspection is regex-based and does not fully model nginx block
-  inheritance, nested scopes, include ordering, or effective location precedence.
-- The C++ shell helper currently does not enforce its timeout argument. Do not
-  treat it as a safe general command runner.
-- C++ baseline parsing and JSON serialization require dedicated parity and
-  adversarial-input tests before operational use.
-- A successful CMake build proves compilation only. It does not prove report
-  parity, read-only behavior, host safety, or runtime enforcement.
-- Layer 8 dynamic tests and Layer 10 authority decisions remain outside the
-  static auditor by contract. Layer 9 provenance remains partial.
+| Translation unit | Function | Layer | Status |
+|---|---|---|---|
+| `src/checks_nginx.cpp` | `check_nginx` | nginx TLS/routing | Stub |
+| `src/checks_vsftpd.cpp` | `check_vsftpd` | vsftpd | Stub |
+| `src/checks_fail2ban.cpp` | `check_fail2ban` | Fail2Ban | Stub |
+| `src/checks_firewall.cpp` | `check_firewall` | edge firewall | Stub |
+| `src/checks_filesystem.cpp` | `check_filesystem` | filesystem separation | Stub |
+| `src/checks_observability.cpp` | `check_observability` | observability | Stub |
 
-**Validation record for this branch:** CMake build and Python tests are delegated
-to the added GitHub Actions workflow. Until a green run is recorded, results are
-**NOT RUN / NOT VERIFIED**. Do not claim C++ parity or production readiness.
+The inventory is maintained in `tests/parity/cpp_stub_inventory.json` and checked
+by `tests/test_cpp_stub_inventory.py`. These checks prevent accidental promotion;
+they do not implement or validate the C++ checks.
+
+## Parity work written
+
+- `tests/parity/run_parity.py` runs Python-only golden capture or strict
+  normalized Python/C++ report comparison.
+- Comparable fields are verdict, finding identities and attributes
+  `(layer, key, severity, type)`, evidence gaps `(layer, missing)`, and exit code.
+  Display IDs, timestamps, evidence hashes, and formatting are excluded.
+- `tests/test_parity_runner.py` covers normalization, duplicate identity rejection,
+  evidence-gap retention, and fixture discovery.
+- `tests/parity/fixtures/nginx-edge-cases/` contains eight parser edge inputs:
+  nested blocks, quoted delimiters, comments/hash characters, include ordering,
+  location precedence, inheritance, malformed syntax, and equivalent formatting.
+
+**The parity runner and edge corpus are scaffolding, not a passing parity suite.**
+The minimal fixture currently supports Python golden capture only. The existing
+Python auditor still reads several fixed `/etc` paths (notably UFW defaults,
+logrotate policies, and Fail2Ban configuration), so command shims alone do not
+make the full run hermetic. A fixture-filesystem injection seam or isolated
+adapter is required before CI golden reports can be treated as stable.
+
+## Known C++ blockers
+
+- The C++ nginx inspection is not ported. The edge corpus is not proof of parser
+  behavior; do not replace effective nginx semantics with regex-only extraction.
+- The C++ shell helper currently ignores its timeout argument and uses
+  `popen`; it is not a safe general command runner.
+- C++ baseline parsing and JSON serialization still require dedicated parity
+  and adversarial-input tests.
+- The six C++ check modules listed above do not inspect host configuration.
+
+## Promotion gate
+
+C++ remains non-promotable until all check modules are implemented, every
+Layer 1–7 criterion is traced to a shared fixture or explicit evidence-gap
+contract, Python and C++ pass the same fixture corpus in required CI, timeout
+and read-only behavior are verified, and the parity record identifies exact
+source commits and CI run IDs.
+
+Layer 8 dynamic testing and Layer 10 authority decisions remain outside the
+static auditor. Layer 9 provenance remains partial. A successful CMake build
+proves compilation only, not report parity, read-only behavior, host safety,
+runtime enforcement, or production suitability.
+
+**Validation record for this work branch:** tests are pending CI. No fixture
+parity has been run or claimed. No live-host audit has been performed.
