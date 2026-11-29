@@ -1,5 +1,5 @@
 {
-  "status": "NOT_IMPLEMENTED",
+  "status": "PARTIAL_NOT_PARITY",
   "promotion_blocker": true,
   "modules": [
     {
@@ -13,8 +13,8 @@
       "file": "src/checks_vsftpd.cpp",
       "function": "check_vsftpd",
       "layer": "vsftpd",
-      "status": "stub",
-      "reason": "vsftpd configuration and jail log-contract checks not ported"
+      "status": "partial",
+      "reason": "vsftpd configuration checks ported; Fail2Ban jail/logpath correlation remains an explicit evidence gap"
     },
     {
       "file": "src/checks_fail2ban.cpp",
@@ -45,5 +45,5 @@
       "reason": "log retention, rotation and alert evidence checks not ported"
     }
   ],
-  "note": "This inventory is a declaration of current blockers, not implementation or parity evidence."
+  "note": "Partial implementation is not parity evidence. Promotion remains blocked until all modules and shared fixtures are complete."
 }
