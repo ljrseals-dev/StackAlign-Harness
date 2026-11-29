@@ -163,6 +163,7 @@ def run_backend(kind: str, fixture: Path, out: Path,
     env = os.environ.copy()
     env["STACKALIGN_FIXTURE_MODE"] = "1"
     env["STACKALIGN_FIXTURE_ROOT"] = str(fixture)
+    env["STACKALIGN_FIXTURE_ROOTFS"] = str(fixture / "rootfs")
     env["STACKALIGN_FIXTURE_COMMANDS"] = json.dumps(manifest.get("commands", {}))
     env["PATH"] = str(shim_dir) + os.pathsep + env.get("PATH", "")
     command = command_for(template, fixture, out) if template else default_command(kind, fixture, out)
