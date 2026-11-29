@@ -39,8 +39,8 @@ No runner may modify host firewall/service state. The C++ shell helper currently
 ## Status
 
 - Runner and report normalizer: written; CI test status pending for this revision.
-- Fixed `/etc` and `/var` file reads: fixture-root adapter written and unit-tested in the Python contract suite; no host fallback when enabled.
+- Fixed `/etc` and `/var` file reads: fixture-root adapter and unit tests written; tests not yet run on this revision.
 - Python-only golden capture: implemented, NOT RUN.
-- C++ check modules: vsftpd config checks are partial; five modules remain stubs; parity comparison is expected to fail.
+- C++ check modules: vsftpd config checks are partial; five modules remain stubs; parity comparison is expected to fail. CMake build not yet run on this revision.
 - Nginx edge corpus: written; not yet consumed by a parser test.
 - No live-host audit, dynamic test, or Layer 8/10 claim is made.
