@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <openssl/sha.h>
 #include <cstdio>
+#include <array>
 #include <fnmatch.h>
 
 namespace sa {
