@@ -3,7 +3,7 @@
 
 The runner creates temporary command shims (nginx, ufw, fail2ban-client,
 fail2ban-regex, iptables, etc.) from each fixture's checked-in command
-snapshots. Fixed /etc reads in the Python auditor are not yet isolated.
+snapshots. The Python auditor's known fixed /etc and /var reads are redirected into the fixture rootfs.
 
 Python-only golden capture is intentionally supported while C++ checks are
 stubs. Comparison mode is strict: a missing C++ report or any semantic
