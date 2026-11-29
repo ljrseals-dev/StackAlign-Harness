@@ -15,8 +15,8 @@ std::string trim_copy(const std::string& value) {
 } // namespace
 
 void check_fail2ban(Report& report, Evidence& evidence) {
-    // Fixed argv-equivalent command strings only. Jail names are taken from
-    // the daemon output but never interpolated into a shell command.
+    // Query only fixed commands and allowlisted jail names. Never interpolate
+    // untrusted daemon output into the shell-based command helper.
     const std::string status = sh("fail2ban-client status", 10);
     if (status.empty() || status.find("Jail list") == std::string::npos) {
         report.need("fail2ban",
@@ -26,7 +26,7 @@ void check_fail2ban(Report& report, Evidence& evidence) {
     }
     evidence.add("fail2ban-status", status, "fail2ban-client status");
 
-    const std::regex list_re("Jail list:[[:space:]]*([^\\r\\n]*)");
+    const std::regex list_re("Jail list:[ \t]*([^\r\n]*)");
     std::smatch match;
     if (!std::regex_search(status, match, list_re)) {
         report.need("fail2ban", "could not parse running jail list",
@@ -34,7 +34,7 @@ void check_fail2ban(Report& report, Evidence& evidence) {
         return;
     }
     std::vector<std::string> jails;
-    std::string list = match[1].str();
+    const std::string list = match[1].str();
     size_t start = 0;
     while (start <= list.size()) {
         const size_t comma = list.find(',', start);
@@ -63,23 +63,23 @@ void check_fail2ban(Report& report, Evidence& evidence) {
         }
     }
 
-    // Query only fixed, allowlisted jail names. Never interpolate a jail
-    // name parsed from daemon output into the shell-based command helper.
+    // Record settings only for the fixed allowlist; this avoids shell
+    // injection through a jail name supplied by command output.
     for (const auto& item : required) {
         bool found = false;
         for (const auto& jail : jails) found = found || jail == item.name;
         if (!found) continue;
         const std::string jail = item.name;
         const std::string prefix = "fail2ban-jail-" + sanitize(jail);
-        std::string settings = "{\\n";
+        std::string settings = "{\n";
         const char* keys[] = {"logpath", "maxretry", "findtime", "bantime", "actions"};
         for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); ++i) {
             const std::string command = std::string("fail2ban-client get ") +
                                         jail + " " + keys[i];
             const std::string value = sh(command, 10);
-            settings += "  \\"" + std::string(keys[i]) + "\\": \\"" +
-                        jesc(trim_copy(value)) + "\\"";
-            settings += (i + 1 == sizeof(keys) / sizeof(keys[0])) ? "\\n" : ",\\n";
+            settings += "  \"" + std::string(keys[i]) + "\": \"" +
+                        jesc(trim_copy(value)) + "\"";
+            settings += (i + 1 == sizeof(keys) / sizeof(keys[0])) ? "\n" : ",\n";
         }
         settings += "}";
         evidence.add(prefix, settings, "fail2ban-client get " + jail + " ...");
