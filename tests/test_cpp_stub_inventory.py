@@ -2,7 +2,7 @@ import json
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parent
 INVENTORY = ROOT / "parity" / "cpp_stub_inventory.json"
 
 
