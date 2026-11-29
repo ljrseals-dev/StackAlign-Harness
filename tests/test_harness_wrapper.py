@@ -45,8 +45,7 @@ class TestReportComparison(unittest.TestCase):
         }
         result = harness.compare_reports(current, baseline)
         self.assertTrue(any(item["kind"] == "new_finding" for item in result))
-        self.assertTrue(all(item["kind"] != "verdict_regression" for item in result)
-                        is False)
+        self.assertTrue(any(item["kind"] == "verdict_regression" for item in result))
 
     def test_severity_increase_is_detected(self):
         baseline = {
