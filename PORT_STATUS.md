@@ -3,13 +3,14 @@
 **Status: foundation only — not auditor parity.**
 
 The Python implementation in `scripts/stackalign_audit.py` remains the canonical
-Layers 1–7 auditor. The C++17 target compiles, but all six host-check translation
-units remain explicit insufficient-evidence stubs:
+Layers 1–7 auditor. The C++17 target compiles. The vsftpd translation unit now has a partial
+configuration-only port; the other five host-check translation units remain
+explicit insufficient-evidence stubs:
 
 | Translation unit | Function | Layer | Status |
 |---|---|---|---|
 | `src/checks_nginx.cpp` | `check_nginx` | nginx TLS/routing | Stub |
-| `src/checks_vsftpd.cpp` | `check_vsftpd` | vsftpd | Stub |
+| `src/checks_vsftpd.cpp` | `check_vsftpd` | vsftpd | Partial: config checks; jail correlation gap |
 | `src/checks_fail2ban.cpp` | `check_fail2ban` | Fail2Ban | Stub |
 | `src/checks_firewall.cpp` | `check_firewall` | edge firewall | Stub |
 | `src/checks_filesystem.cpp` | `check_filesystem` | filesystem separation | Stub |
@@ -27,17 +28,17 @@ they do not implement or validate the C++ checks.
   `(layer, key, severity, type)`, evidence gaps `(layer, missing)`, and exit code.
   Display IDs, timestamps, evidence hashes, and formatting are excluded.
 - `tests/test_parity_runner.py` covers normalization, duplicate identity rejection,
-  evidence-gap retention, and fixture discovery.
+  evidence-gap retention, fixture discovery, and `/etc`/`/var` path redirection.
 - `tests/parity/fixtures/nginx-edge-cases/` contains eight parser edge inputs:
   nested blocks, quoted delimiters, comments/hash characters, include ordering,
   location precedence, inheritance, malformed syntax, and equivalent formatting.
 
 **The parity runner and edge corpus are scaffolding, not a passing parity suite.**
-The minimal fixture currently supports Python golden capture only. The existing
-Python auditor still reads several fixed `/etc` paths (notably UFW defaults,
-logrotate policies, and Fail2Ban configuration), so command shims alone do not
-make the full run hermetic. A fixture-filesystem injection seam or isolated
-adapter is required before CI golden reports can be treated as stable.
+The Python auditor now has an opt-in `STACKALIGN_FIXTURE_ROOTFS` adapter for
+fixed `/etc` and `/var` reads; the runner points it at each fixture's `rootfs/`.
+Missing fixture paths do not fall back to the real host. This is not a general
+syscall sandbox, so new direct filesystem access must be routed through the
+adapter. Deterministic fixture inputs do not themselves establish C++ parity.
 
 ## Known C++ blockers
 
@@ -47,7 +48,7 @@ adapter is required before CI golden reports can be treated as stable.
   `popen`; it is not a safe general command runner.
 - C++ baseline parsing and JSON serialization still require dedicated parity
   and adversarial-input tests.
-- The six C++ check modules listed above do not inspect host configuration.
+- The five stub modules listed above do not inspect host configuration. The partial vsftpd port checks basic config directives but does not correlate the Fail2Ban jail/logpath contract; it is not parity-complete.
 
 ## Promotion gate
 
@@ -62,5 +63,7 @@ static auditor. Layer 9 provenance remains partial. A successful CMake build
 proves compilation only, not report parity, read-only behavior, host safety,
 runtime enforcement, or production suitability.
 
-**Validation record for this work branch:** tests are pending CI. No fixture
-parity has been run or claimed. No live-host audit has been performed.
+**Validation record for this work branch:** source and tests are written, not run
+in this environment. No Actions run is associated with the latest commit yet;
+CMake build and Python contract tests are pending. No fixture parity has been run
+or claimed. No live-host audit has been performed.
