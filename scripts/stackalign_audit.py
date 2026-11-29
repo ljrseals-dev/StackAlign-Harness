@@ -113,7 +113,9 @@ class Report:
         self.passed.append(msg)
 
     def verdict(self) -> str:
-        if any(f.severity in ("critical", "high") for f in self.findings):
+        # Arbiter Rules §11: only an evidenced Critical finding is Misaligned.
+        # High findings block Aligned but remain Conditionally Aligned.
+        if any(f.severity == "critical" for f in self.findings):
             return "Misaligned"
         if self.findings or self.insufficient:
             return "Conditionally Aligned"
@@ -639,30 +641,61 @@ def check_observability(R, E):
 
 # ---------------------------------------------------------------- baseline
 def assert_baseline(current: dict, baseline_path: str):
-    """Compare the current report against a signed baseline. Returns
-    (ok, [regression messages]). A regression is: verdict got worse, or a
-    new critical/high finding appeared that was not present in the baseline."""
+    """Compare reports by stable (layer, key) identity and severity.
+
+    An explicitly requested baseline is fail-closed: missing, malformed, or
+    unsupported baseline data is a regression-gate failure (exit 3).
+    """
     if not os.path.exists(baseline_path):
-        return True, [f"baseline not found: {baseline_path} (first run, pass)"]
+        return False, [f"baseline not found: {baseline_path}"]
     try:
-        base = json.load(open(baseline_path))
+        with open(baseline_path, encoding="utf-8") as stream:
+            base = json.load(stream)
     except Exception as e:
         return False, [f"baseline unreadable: {e}"]
-    regressions = []
-    if VERDICT_RANK[current["verdict"]] > VERDICT_RANK.get(base.get("verdict", "Aligned"), 0):
-        regressions.append(f"verdict regressed: {base.get('verdict')} -> {current['verdict']}")
-    base_sev = {f["id"]: f["severity"] for f in base.get("findings", [])}
-    cur_sev = {f["id"]: f["severity"] for f in current.get("findings", [])}
-    for fid, sev in cur_sev.items():
-        if sev in ("critical", "high") and base_sev.get(fid) not in ("critical", "high"):
-            regressions.append(f"new {sev} finding vs baseline: {fid}")
-    for fid, sev in base_sev.items():
-        if sev in ("critical", "high") and fid not in cur_sev:
-            # disappeared — good, but note it so the operator isn't surprised
-            regressions.append(f"resolved since baseline: {fid} ({sev}) — review and re-sign baseline")
-    return (not any(r.startswith(("verdict regressed", "new ")) for r in regressions),
-            regressions)
+    if not isinstance(base, dict) or not isinstance(base.get("findings"), list):
+        return False, ["baseline invalid: expected object with findings[]"]
+    if base.get("verdict") not in VERDICT_RANK:
+        return False, ["baseline invalid: missing or unknown verdict"]
+    if current.get("verdict") not in VERDICT_RANK:
+        return False, ["current report invalid: missing or unknown verdict"]
+    if not isinstance(current.get("findings"), list):
+        return False, ["current report invalid: expected findings[]"]
 
+    regressions = []
+    if VERDICT_RANK[current["verdict"]] > VERDICT_RANK[base["verdict"]]:
+        regressions.append(
+            f"verdict regressed: {base['verdict']} -> {current['verdict']}")
+
+    def index(report):
+        result = {}
+        for finding in report["findings"]:
+            if not isinstance(finding, dict):
+                continue
+            if finding.get("type") == "insufficient_evidence":
+                continue
+            identity = (str(finding.get("layer", "")), str(finding.get("key", "")))
+            severity = str(finding.get("severity", "unknown")).lower()
+            rank = SEV_ORDER.get(severity, len(SEV_ORDER))
+            result[identity] = min(rank, result.get(identity, rank))
+        return result
+
+    base_findings, current_findings = index(base), index(current)
+    for identity, rank in sorted(current_findings.items()):
+        previous = base_findings.get(identity)
+        if previous is None:
+            regressions.append(f"new finding: [{identity[0]}] {identity[1]}")
+        elif rank < previous:
+            regressions.append(f"severity increased: [{identity[0]}] {identity[1]}")
+    for identity, rank in sorted(base_findings.items()):
+        if identity not in current_findings:
+            severity = next((name for name, value in SEV_ORDER.items()
+                             if value == rank), "unknown")
+            regressions.append(
+                f"resolved since baseline: [{identity[0]}] {identity[1]} ({severity})")
+
+    failed = any(not msg.startswith("resolved since baseline:") for msg in regressions)
+    return not failed, regressions
 
 # ---------------------------------------------------------------- main
 def main():
