@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 SEVERITY_RANK = {"critical": 0, "high": 1, "medium": 2, "low": 3, "unknown": 4}
+VERDICT_RANK = {"Aligned": 0, "Conditionally Aligned": 1, "Misaligned": 2}
 AUDIT_EXIT_CODES = {0, 1, 2}
 
 
@@ -23,8 +24,11 @@ def read_report(path: Path) -> dict[str, Any]:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise ValueError(f"cannot read report {path}: {exc}") from exc
-    if not isinstance(data, dict) or not isinstance(data.get("findings"), list):
-        raise ValueError(f"invalid report shape at {path}: expected object with findings[]")
+    if (not isinstance(data, dict)
+            or not isinstance(data.get("findings"), list)
+            or data.get("verdict") not in VERDICT_RANK):
+        raise ValueError(
+            f"invalid report shape at {path}: expected verdict and findings[]")
     return data
 
 
@@ -53,6 +57,13 @@ def compare_reports(current: dict[str, Any], baseline: dict[str, Any]) -> list[d
     base = comparable_findings(baseline)
     now = comparable_findings(current)
     regressions: list[dict[str, Any]] = []
+    if VERDICT_RANK[current["verdict"]] > VERDICT_RANK[baseline["verdict"]]:
+        regressions.append({
+            "kind": "verdict_regression",
+            "baseline_verdict": baseline["verdict"],
+            "current_verdict": current["verdict"],
+            "detail": "overall StackAlign verdict worsened",
+        })
 
     for identity, finding in sorted(now.items()):
         previous = base.get(identity)
@@ -167,9 +178,12 @@ def main(argv: list[str] | None = None) -> int:
     for item in regressions:
         if item["kind"] == "new_finding":
             print(f"  NEW [{item['severity']}] {item['layer']} :: {item['key']}")
-        else:
+        elif item["kind"] == "severity_increase":
             print(f"  SEVERITY INCREASE [{item['baseline_severity']} -> "
                   f"{item['current_severity']}] {item['layer']} :: {item['key']}")
+        else:
+            print(f"  VERDICT REGRESSION [{item['baseline_verdict']} -> "
+                  f"{item['current_verdict']}]")
 
     return 3 if regressions else run.returncode
 

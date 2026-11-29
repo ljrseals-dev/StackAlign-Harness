@@ -51,6 +51,28 @@ Exit codes:
 | 2    | Misaligned |
 | 3    | Regression against baseline (`--assert-baseline`) |
 
+## Regression gate and verdict rules
+
+The arbiter contract in `docs/02-arbiter-rules.md §11` is authoritative:
+
+- Any open Critical finding → **Misaligned** (exit 2).
+- With no Critical, any open High, Medium, Low, or insufficient-evidence item → **Conditionally Aligned** (exit 1).
+- **Aligned** requires no open findings or evidence gaps (exit 0).
+- An explicitly supplied but missing, malformed, or unsupported baseline fails closed (exit 3).
+- Baseline findings are matched by stable `(layer, key)` identity, not sequential F-IDs; a new finding, severity increase, or worsened verdict is a regression.
+
+The wrapper is available as `python3 harness.py --assert-baseline evidence-baseline/report.json`.
+It runs the unchanged read-only auditor, validates its report, and writes
+`regression.json` when a baseline is supplied.
+
+## C++ status
+
+The native C++17 target is a foundation, not a parity implementation. Its host-check
+translation units are not yet validated against the Python auditor and must not be
+used as an equivalent replacement. The Python auditor remains the canonical
+Layers 1–7 implementation. C++ compilation is checked separately in CI; that does
+not establish behavioral parity or runtime safety.
+
 ## Boundaries (read before trusting any verdict)
 
 - **"Verified" means the config claims to enforce a control.** It does not mean
