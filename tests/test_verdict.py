@@ -9,7 +9,8 @@ sheet) wrong without anyone noticing.
 Rules under test (from Report.verdict and assert_baseline in v2):
 
   Verdict
-    any critical/high finding          → Misaligned
+    any critical finding                → Misaligned
+    any high finding                    → Conditionally Aligned
     any finding (any sev) OR any
       INSUFFICIENT_EVIDENCE            → Conditionally Aligned
     otherwise                          → Aligned
@@ -66,9 +67,9 @@ class TestVerdict(unittest.TestCase):
         R = _make_report(insufficient=[("nginx", "nginx -T unavailable", "nginx -T")])
         self.assertEqual(R.verdict(), "Conditionally Aligned")
 
-    def test_misaligned_on_high(self):
+    def test_conditionally_aligned_on_high(self):
         R = _make_report([("layer", "misalignment", "high", "k1")])
-        self.assertEqual(R.verdict(), "Misaligned")
+        self.assertEqual(R.verdict(), "Conditionally Aligned")
 
     def test_misaligned_on_critical(self):
         R = _make_report([("layer", "misalignment", "critical", "k1")])
@@ -79,7 +80,7 @@ class TestVerdict(unittest.TestCase):
             findings=[("l", "t", "medium", "k1"), ("l", "t", "high", "k2")],
             insufficient=[("nginx", "missing", "cmd")],
         )
-        self.assertEqual(R.verdict(), "Misaligned")
+        self.assertEqual(R.verdict(), "Conditionally Aligned")
 
     def test_finding_ids_are_sequential(self):
         R = _make_report([
@@ -162,11 +163,22 @@ class TestAssertBaseline(unittest.TestCase):
         self.assertTrue(ok)  # improvement is not a regression
         self.assertTrue(any("resolved since baseline" in m for m in msgs))
 
-    def test_missing_baseline_file_passes_first_run(self):
+    def test_missing_explicit_baseline_fails_closed(self):
         ok, msgs = assert_baseline({"verdict": "Aligned", "findings": []},
                                    "/nonexistent/path/report.json")
-        self.assertTrue(ok)
+        self.assertFalse(ok)
         self.assertTrue(any("baseline not found" in m for m in msgs))
+
+    def test_baseline_identity_ignores_sequential_finding_ids(self):
+        path = self._write_baseline("Conditionally Aligned", findings=[
+            {"id": "F-01", "layer": "nginx", "key": "hsts", "severity": "medium"},
+        ])
+        current = {"verdict": "Conditionally Aligned", "findings": [
+            {"id": "F-09", "layer": "nginx", "key": "hsts", "severity": "medium"},
+        ]}
+        ok, msgs = assert_baseline(current, path)
+        self.assertTrue(ok)
+        self.assertEqual(msgs, [])
 
     def test_verdict_rank_order(self):
         self.assertLess(VERDICT_RANK["Aligned"], VERDICT_RANK["Conditionally Aligned"])
