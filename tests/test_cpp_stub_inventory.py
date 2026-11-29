@@ -7,7 +7,7 @@ INVENTORY = ROOT / "parity" / "cpp_stub_inventory.json"
 
 
 class TestCppStubInventory(unittest.TestCase):
-    def test_promotion_remains_blocked_and_partial_port_is_explicit(self):
+    def test_promotion_remains_blocked_and_partial_ports_are_explicit(self):
         data = json.loads(INVENTORY.read_text(encoding="utf-8"))
         self.assertEqual(data["status"], "PARTIAL_NOT_PARITY")
         self.assertTrue(data["promotion_blocker"])
@@ -22,6 +22,11 @@ class TestCppStubInventory(unittest.TestCase):
                     self.assertIn("report.add(", source)
                     self.assertIn("report.need(", source)
                     self.assertNotIn("C++ vsftpd checks are not ported yet", source)
+                elif module["function"] == "check_fail2ban":
+                    self.assertEqual(module["status"], "partial")
+                    self.assertIn("fail2ban-client status", source)
+                    self.assertIn("nginx-limit-req filter/logpath", source)
+                    self.assertIn("allowlisted jail names", source)
                 else:
                     self.assertEqual(module["status"], "stub")
                     self.assertIn("r.need(", source)
