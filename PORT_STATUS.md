@@ -3,15 +3,15 @@
 **Status: foundation only — not auditor parity.**
 
 The Python implementation in `scripts/stackalign_audit.py` remains the canonical
-Layers 1–7 auditor. The C++17 target compiles. The vsftpd translation unit now has a partial
-configuration-only port; the other five host-check translation units remain
-explicit insufficient-evidence stubs:
+Layers 1–7 auditor. The C++17 target has not been rebuilt on this branch. The
+vsftpd and Fail2Ban translation units now have partial ports; four host-check
+translation units remain explicit insufficient-evidence stubs:
 
 | Translation unit | Function | Layer | Status |
 |---|---|---|---|
 | `src/checks_nginx.cpp` | `check_nginx` | nginx TLS/routing | Stub |
 | `src/checks_vsftpd.cpp` | `check_vsftpd` | vsftpd | Partial: config checks; jail correlation gap |
-| `src/checks_fail2ban.cpp` | `check_fail2ban` | Fail2Ban | Stub |
+| `src/checks_fail2ban.cpp` | `check_fail2ban` | Fail2Ban | Partial: jail discovery/required-jail checks; correlations incomplete |
 | `src/checks_firewall.cpp` | `check_firewall` | edge firewall | Stub |
 | `src/checks_filesystem.cpp` | `check_filesystem` | filesystem separation | Stub |
 | `src/checks_observability.cpp` | `check_observability` | observability | Stub |
@@ -48,7 +48,7 @@ adapter. Deterministic fixture inputs do not themselves establish C++ parity.
   `popen`; it is not a safe general command runner.
 - C++ baseline parsing and JSON serialization still require dedicated parity
   and adversarial-input tests.
-- The five stub modules listed above do not inspect host configuration. The partial vsftpd port checks basic config directives but does not correlate the Fail2Ban jail/logpath contract; it is not parity-complete.
+- The four stub modules listed above do not inspect host configuration. The partial vsftpd port does not correlate the Fail2Ban jail/logpath contract. The partial Fail2Ban port discovers required running jails and records their settings, but nginx filter/logpath/rate correlations and action/backend enforcement remain evidence gaps.
 
 ## Promotion gate
 
