@@ -3,13 +3,14 @@
 **Status: foundation only — not auditor parity.**
 
 The Python implementation in `scripts/stackalign_audit.py` remains the canonical
-Layers 1–7 auditor. The C++17 target compiles, but all six host-check translation
-units remain explicit insufficient-evidence stubs:
+Layers 1–7 auditor. The C++17 target compiles. The vsftpd translation unit now has a partial
+configuration-only port; the other five host-check translation units remain
+explicit insufficient-evidence stubs:
 
 | Translation unit | Function | Layer | Status |
 |---|---|---|---|
 | `src/checks_nginx.cpp` | `check_nginx` | nginx TLS/routing | Stub |
-| `src/checks_vsftpd.cpp` | `check_vsftpd` | vsftpd | Stub |
+| `src/checks_vsftpd.cpp` | `check_vsftpd` | vsftpd | Partial: config checks; jail correlation gap |
 | `src/checks_fail2ban.cpp` | `check_fail2ban` | Fail2Ban | Stub |
 | `src/checks_firewall.cpp` | `check_firewall` | edge firewall | Stub |
 | `src/checks_filesystem.cpp` | `check_filesystem` | filesystem separation | Stub |
@@ -47,7 +48,7 @@ adapter. Deterministic fixture inputs do not themselves establish C++ parity.
   `popen`; it is not a safe general command runner.
 - C++ baseline parsing and JSON serialization still require dedicated parity
   and adversarial-input tests.
-- The six C++ check modules listed above do not inspect host configuration.
+- The five stub modules listed above do not inspect host configuration. The partial vsftpd port checks basic config directives but does not correlate the Fail2Ban jail/logpath contract; it is not parity-complete.
 
 ## Promotion gate
 
