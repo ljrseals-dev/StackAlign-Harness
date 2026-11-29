@@ -27,17 +27,17 @@ they do not implement or validate the C++ checks.
   `(layer, key, severity, type)`, evidence gaps `(layer, missing)`, and exit code.
   Display IDs, timestamps, evidence hashes, and formatting are excluded.
 - `tests/test_parity_runner.py` covers normalization, duplicate identity rejection,
-  evidence-gap retention, and fixture discovery.
+  evidence-gap retention, fixture discovery, and `/etc`/`/var` path redirection.
 - `tests/parity/fixtures/nginx-edge-cases/` contains eight parser edge inputs:
   nested blocks, quoted delimiters, comments/hash characters, include ordering,
   location precedence, inheritance, malformed syntax, and equivalent formatting.
 
 **The parity runner and edge corpus are scaffolding, not a passing parity suite.**
-The minimal fixture currently supports Python golden capture only. The existing
-Python auditor still reads several fixed `/etc` paths (notably UFW defaults,
-logrotate policies, and Fail2Ban configuration), so command shims alone do not
-make the full run hermetic. A fixture-filesystem injection seam or isolated
-adapter is required before CI golden reports can be treated as stable.
+The Python auditor now has an opt-in `STACKALIGN_FIXTURE_ROOTFS` adapter for
+fixed `/etc` and `/var` reads; the runner points it at each fixture's `rootfs/`.
+Missing fixture paths do not fall back to the real host. This is not a general
+syscall sandbox, so new direct filesystem access must be routed through the
+adapter. Deterministic fixture inputs do not themselves establish C++ parity.
 
 ## Known C++ blockers
 
