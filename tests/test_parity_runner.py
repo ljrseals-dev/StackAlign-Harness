@@ -1,10 +1,43 @@
 #!/usr/bin/env python3
+import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "parity"))
-from run_parity import discover_fixtures, normalize
+from run_parity import discover_fixtures, fixture_exists, fixture_system_path, normalize
+
+
+class TestFixtureFilesystemAdapter(unittest.TestCase):
+    def test_maps_etc_and_var_only_when_enabled(self):
+        with tempfile.TemporaryDirectory() as td:
+            previous = os.environ.get("STACKALIGN_FIXTURE_ROOTFS")
+            os.environ["STACKALIGN_FIXTURE_ROOTFS"] = td
+            try:
+                expected = os.path.join(td, "etc", "default", "ufw")
+                self.assertEqual(fixture_system_path("/etc/default/ufw"), expected)
+                self.assertEqual(fixture_system_path("/var/log/example.log"),
+                                 os.path.join(td, "var", "log", "example.log"))
+                self.assertEqual(fixture_system_path("/tmp/outside"), "/tmp/outside")
+                os.makedirs(os.path.dirname(expected))
+                with open(expected, "w", encoding="utf-8") as stream:
+                    stream.write("IPV6=no\\n")
+                self.assertTrue(fixture_exists("/etc/default/ufw"))
+                self.assertFalse(fixture_exists("/etc/passwd"))
+            finally:
+                if previous is None:
+                    os.environ.pop("STACKALIGN_FIXTURE_ROOTFS", None)
+                else:
+                    os.environ["STACKALIGN_FIXTURE_ROOTFS"] = previous
+
+    def test_preserves_host_paths_when_adapter_is_disabled(self):
+        previous = os.environ.pop("STACKALIGN_FIXTURE_ROOTFS", None)
+        try:
+            self.assertEqual(fixture_system_path("/etc/default/ufw"), "/etc/default/ufw")
+        finally:
+            if previous is not None:
+                os.environ["STACKALIGN_FIXTURE_ROOTFS"] = previous
 
 
 class TestParityNormalization(unittest.TestCase):
