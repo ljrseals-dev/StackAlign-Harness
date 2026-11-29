@@ -59,6 +59,13 @@ class TestParityNormalization(unittest.TestCase):
         self.assertIn("minimal-host", names)
         self.assertNotIn("nginx-edge-cases", names)
 
+    def test_all_nginx_parser_edge_inputs_are_present(self):
+        corpus = Path(__file__).resolve().parent / "parity" / "fixtures" / "nginx-edge-cases"
+        cases = sorted(p.name for p in corpus.glob("*.conf"))
+        self.assertEqual(len(cases), 8)
+        self.assertIn("07_malformed.conf", cases)
+        self.assertIn("05_location_precedence.conf", cases)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
