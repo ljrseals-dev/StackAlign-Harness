@@ -1,6 +1,6 @@
 # Python/C++ parity runner
 
-The six C++ check translation units are currently explicit insufficient-evidence stubs. This runner is scaffolding, not a passing parity suite.
+The C++ vsftpd module has a partial configuration-only implementation; five other check translation units remain explicit insufficient-evidence stubs. This runner is scaffolding, not a passing parity suite.
 
 ## Python golden capture
 
@@ -41,6 +41,6 @@ No runner may modify host firewall/service state. The C++ shell helper currently
 - Runner and report normalizer: written; CI test status pending for this revision.
 - Fixed `/etc` and `/var` file reads: fixture-root adapter written and unit-tested in the Python contract suite; no host fallback when enabled.
 - Python-only golden capture: implemented, NOT RUN.
-- C++ check modules: all six remain stubs; parity comparison is expected to fail.
+- C++ check modules: vsftpd config checks are partial; five modules remain stubs; parity comparison is expected to fail.
 - Nginx edge corpus: written; not yet consumed by a parser test.
 - No live-host audit, dynamic test, or Layer 8/10 claim is made.
