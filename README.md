@@ -17,13 +17,14 @@ prompts/
   stackalign_critic.prompt     # Master prompt that turns report.json into narrative
 docs/
   01-contract-sheet.md         # Populated Contract Sheet (Layers 1–7)
-  02-arbiter-rules.md          # Arbiter dispute-resolution rules
+  02-arbiter-rules.md         # Arbiter dispute-resolution rules
   03-remediation-ledger.md     # Cycle 1 Remediation Ledger (F-01 … F-07)
   04-re-audit-sheet.md         # Cycle 1 → Cycle 2 fill-in-the-blanks sheet
   05-finding-register.md       # Cycle 2 Finding Register template
+  cli-security-alerts.md      # High-visibility, evidence-bound CLI alert format
   layers/
-    layer-09-provenance.md     # Layer 9 — Provenance of the Secure Stack
-    layer-10-authority.md      # Layer 10 — Authority
+    layer-09-provenance.md    # Layer 9 — Provenance of the Secure Stack
+    layer-10-authority.md     # Layer 10 — Authority
   templates/
     (reserved for future cycle templates)
 ```
@@ -49,7 +50,7 @@ Exit codes:
 | 0    | Aligned |
 | 1    | Conditionally Aligned |
 | 2    | Misaligned |
-| 3    | Regression against baseline (`--assert-baseline`) |
+| 3    | Regression against baseline (\`--assert-baseline\`) |
 
 ## Regression gate and verdict rules
 
@@ -64,6 +65,15 @@ The arbiter contract in `docs/02-arbiter-rules.md §11` is authoritative:
 The wrapper is available as `python3 harness.py --assert-baseline evidence-baseline/report.json`.
 It runs the unchanged read-only auditor, validates its report, and writes
 `regression.json` when a baseline is supplied.
+
+## CLI security alerts
+
+High-visibility terminal alert templates are documented in
+[`docs/cli-security-alerts.md`](docs/cli-security-alerts.md). They define severity
+labels, evidence requirements, scan-state reporting, and example database alerts.
+The alert presentation is intentionally antivirus-like, but must not imply malware
+was detected unless a malware scan produced evidence. Missing evidence is
+`SCAN INCOMPLETE`, not a clean result.
 
 ## C++ status
 
